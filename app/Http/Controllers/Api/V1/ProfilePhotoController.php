@@ -2,8 +2,8 @@
 
 namespace App\Http\Controllers\Api\V1;
 
-use App\Actions\DeleteProfilePhoto;
-use App\Actions\StoreProfilePhoto;
+use App\Actions\Profile\DeleteProfilePhoto;
+use App\Actions\Profile\StoreProfilePhoto;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\StoreProfilePhotoRequest;
 use App\Http\Resources\ProfilePhotoResource;

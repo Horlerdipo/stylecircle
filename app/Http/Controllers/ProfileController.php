@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\Profile\DeleteUserAccount;
+use App\Actions\Profile\UpdateUserProfile;
 use App\Http\Requests\ProfileUpdateRequest;
 use App\Models\User;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
@@ -19,8 +21,11 @@ class ProfileController extends Controller
      */
     public function edit(Request $request): Response
     {
+        /** @var User $user */
+        $user = $request->user();
+
         return Inertia::render('Profile/Edit', [
-            'mustVerifyEmail' => $request->user() instanceof MustVerifyEmail,
+            'mustVerifyEmail' => $user instanceof MustVerifyEmail,
             'status' => session('status'),
         ]);
     }
@@ -28,18 +33,12 @@ class ProfileController extends Controller
     /**
      * Update the user's profile information.
      */
-    public function update(ProfileUpdateRequest $request): RedirectResponse
+    public function update(ProfileUpdateRequest $request, UpdateUserProfile $action): RedirectResponse
     {
         /** @var User $user */
         $user = $request->user();
 
-        $user->fill($request->validated());
-
-        if ($user->isDirty('email')) {
-            $user->email_verified_at = null;
-        }
-
-        $user->save();
+        $action->handle($user, $request->validated());
 
         return Redirect::route('profile.edit');
     }
@@ -47,7 +46,7 @@ class ProfileController extends Controller
     /**
      * Delete the user's account.
      */
-    public function destroy(Request $request): RedirectResponse
+    public function destroy(Request $request, DeleteUserAccount $action): RedirectResponse
     {
         $request->validate([
             'password' => ['required', 'current_password'],
@@ -58,7 +57,7 @@ class ProfileController extends Controller
 
         Auth::logout();
 
-        $user->delete();
+        $action->handle($user);
 
         $request->session()->invalidate();
         $request->session()->regenerateToken();

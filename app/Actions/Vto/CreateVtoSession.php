@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Actions;
+namespace App\Actions\Vto;
 
 use App\Enums\VtoKind;
 use App\Enums\VtoStatus;
@@ -15,7 +15,7 @@ use App\Models\VtoSession;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 
-class CreateVtoSession
+final class CreateVtoSession
 {
     public function handle(
         User $requester,

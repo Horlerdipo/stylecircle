@@ -1,12 +1,12 @@
 <?php
 
-namespace App\Actions;
+namespace App\Actions\Profile;
 
 use App\Models\ProfilePhoto;
 use App\Models\User;
 use App\Support\Disks;
 
-class DeleteProfilePhoto
+final class DeleteProfilePhoto
 {
     public function handle(User $user, ProfilePhoto $photo): void
     {

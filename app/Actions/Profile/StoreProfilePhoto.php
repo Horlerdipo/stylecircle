@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Actions;
+namespace App\Actions\Profile;
 
 use App\Exceptions\ApiException;
 use App\Models\ProfilePhoto;
@@ -12,7 +12,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 use Throwable;
 
-class StoreProfilePhoto
+final class StoreProfilePhoto
 {
     public function __construct(private readonly ClothsyGateway $clothsy) {}
 

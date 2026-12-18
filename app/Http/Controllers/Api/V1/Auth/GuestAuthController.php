@@ -2,29 +2,26 @@
 
 namespace App\Http\Controllers\Api\V1\Auth;
 
-use App\Exceptions\ApiException;
+use App\Actions\Auth\CreateGuestUser;
+use App\Actions\Auth\UpgradeGuestAccount;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\UserResource;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rule;
 
 class GuestAuthController extends Controller
 {
-    public function store(Request $request): JsonResponse
+    public function store(Request $request, CreateGuestUser $action): JsonResponse
     {
         $data = $request->validate([
             'name' => ['required', 'string', 'max:60'],
             'device_name' => ['sometimes', 'string', 'max:100'],
         ]);
 
-        $user = User::create([
-            'name' => $data['name'],
-            'is_guest' => true,
-        ]);
+        $user = $action->handle((string) $data['name']);
 
         Auth::login($user);
 
@@ -36,14 +33,10 @@ class GuestAuthController extends Controller
         ], 201);
     }
 
-    public function upgrade(Request $request): UserResource
+    public function upgrade(Request $request, UpgradeGuestAccount $action): UserResource
     {
         /** @var User $user */
         $user = $request->user();
-
-        if (! $user->isGuest()) {
-            throw new ApiException('ALREADY_REGISTERED', 'This account is already registered.', 409);
-        }
 
         $data = $request->validate([
             'name' => ['sometimes', 'string', 'max:60'],
@@ -51,13 +44,6 @@ class GuestAuthController extends Controller
             'password' => ['required', 'string', 'min:8', 'confirmed'],
         ]);
 
-        $user->forceFill([
-            'name' => $data['name'] ?? $user->name,
-            'email' => $data['email'],
-            'password' => Hash::make($data['password']),
-            'is_guest' => false,
-        ])->save();
-
-        return new UserResource($user->refresh());
+        return new UserResource($action->handle($user, $data));
     }
 }

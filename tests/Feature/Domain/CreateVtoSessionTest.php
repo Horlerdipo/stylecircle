@@ -1,6 +1,6 @@
 <?php
 
-use App\Actions\CreateVtoSession;
+use App\Actions\Vto\CreateVtoSession;
 use App\Enums\VtoKind;
 use App\Enums\VtoStatus;
 use App\Exceptions\ApiException;

@@ -63,6 +63,10 @@ renders. Everything treats it as a queued, cached, priority-ordered service.
 
 ## Layout
 
+Business logic lives in `app/Actions` — one class per use case, shared by the API
+and Inertia controllers. The convention and enforcement rules are documented in
+[`docs/actions.md`](docs/actions.md).
+
 ```
 app/Actions/            # business logic shared by web and API
 app/Http/Controllers/   # Api/V1 controllers and Web (Inertia) controllers
