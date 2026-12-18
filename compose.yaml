@@ -35,8 +35,7 @@ x-app: &app
 services:
   app:
     <<: *app
-    working_dir: /app/public
-    command: php -S 0.0.0.0:8000 -t . /app/vendor/laravel/framework/src/Illuminate/Foundation/resources/server.php
+    command: sh -c "cd /app/public && php -S 0.0.0.0:8000 -t . /app/vendor/laravel/framework/src/Illuminate/Foundation/resources/server.php"
     ports:
       - "8000:8000"
 
