@@ -8,10 +8,19 @@ use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\URL;
 
 /**
  * @property VtoStatus $status
  * @property VtoKind $kind
+ * @property Carbon|null $started_at
+ * @property Carbon|null $completed_at
+ * @property Carbon|null $queued_at
+ * @property Carbon|null $result_expires_at
+ * @property Carbon|null $created_at
+ * @property-read Garment $garment
+ * @property-read ProfilePhoto|null $profilePhoto
  */
 class VtoSession extends Model
 {
@@ -82,5 +91,30 @@ class VtoSession extends Model
     public function isFinished(): bool
     {
         return in_array($this->status, [VtoStatus::Succeeded, VtoStatus::Failed, VtoStatus::Cancelled], true);
+    }
+
+    public static function queuePositionFor(self $session): int
+    {
+        return static::query()
+            ->where('status', VtoStatus::Queued->value)
+            ->where(function ($query) use ($session) {
+                $query->where('priority', '>', $session->priority)
+                    ->orWhere(function ($query) use ($session) {
+                        $query->where('priority', $session->priority)
+                            ->where('queued_at', '<', $session->queued_at);
+                    });
+            })
+            ->count() + 1;
+    }
+
+    public static function signedImageUrl(self $session): ?string
+    {
+        if ($session->result_path === null) {
+            return null;
+        }
+
+        return URL::temporarySignedRoute('vto.image', now()->addHour(), [
+            'session' => $session->id,
+        ]);
     }
 }

@@ -10,6 +10,12 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
+/**
+ * @property string $title
+ * @property string $image_path
+ * @property string $image_sha256
+ * @property bool $vto_supported
+ */
 class Garment extends Model
 {
     use HasFactory, HasUlids;
