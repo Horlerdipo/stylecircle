@@ -35,4 +35,13 @@ return [
         ],
     ],
 
+    'clothsy' => [
+        'base_url' => env('CLOTHSY_BASE_URL', 'https://api.clothsyai.fabricvton.com/api/v1'),
+        'key' => env('CLOTHSY_KEY'),
+        'mock' => (bool) env('CLOTHSY_MOCK', true),
+        'starts_per_minute' => (int) env('CLOTHSY_STARTS_PER_MINUTE', 10),
+        'poll_interval' => (int) env('CLOTHSY_POLL_INTERVAL', 2),
+        'timeout' => (int) env('CLOTHSY_TIMEOUT', 20),
+    ],
+
 ];

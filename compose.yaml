@@ -1,0 +1,121 @@
+name: stylecircle
+
+# Full local stack. Vite runs on the host (`npm run dev`) because it needs no
+# PHP; every PHP process runs in a container so it shares a network with
+# Postgres, Redis and MinIO.
+#
+#   docker compose up -d
+#   docker compose exec app php artisan migrate --seed
+#   npm run dev
+#
+# Object storage defaults to local disks. To mirror production S3/MinIO:
+#   docker compose --profile storage up -d
+# and set FILESYSTEM_PRIVATE_DISK=s3, FILESYSTEM_PUBLIC_DISK=s3_public in .env.
+
+x-app: &app
+  build:
+    context: ./docker/php
+    target: base
+  image: stylecircle/php:dev
+  env_file: .env
+  environment:
+    DB_HOST: postgres
+    REDIS_HOST: redis
+    REDIS_PORT: 6379
+    REVERB_HOST: reverb
+    APP_URL: http://localhost:8000
+  volumes:
+    - .:/app
+  depends_on:
+    postgres:
+      condition: service_healthy
+    redis:
+      condition: service_healthy
+
+services:
+  app:
+    <<: *app
+    command: php artisan serve --host=0.0.0.0 --port=8000
+    ports:
+      - "8000:8000"
+
+  reverb:
+    <<: *app
+    command: php artisan reverb:start --host=0.0.0.0 --port=8080
+    ports:
+      - "8080:8080"
+
+  horizon:
+    <<: *app
+    command: php artisan horizon
+
+  scheduler:
+    <<: *app
+    command: php artisan schedule:work
+
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: stylecircle
+      POSTGRES_USER: stylecircle
+      POSTGRES_PASSWORD: stylecircle
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U stylecircle -d stylecircle"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "6390:6379"
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  minio:
+    profiles: ["storage"]
+    image: minio/minio:latest
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: stylecircle
+      MINIO_ROOT_PASSWORD: stylecircle
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - miniodata:/data
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  minio-init:
+    profiles: ["storage"]
+    image: minio/mc:latest
+    depends_on:
+      minio:
+        condition: service_healthy
+    entrypoint: >
+      /bin/sh -c "
+      mc alias set local http://minio:9000 stylecircle stylecircle &&
+      mc mb --ignore-existing local/stylecircle &&
+      mc mb --ignore-existing local/stylecircle-public &&
+      mc anonymous set download local/stylecircle-public &&
+      echo 'buckets ready'
+      "
+
+volumes:
+  pgdata:
+  redisdata:
+  miniodata:
