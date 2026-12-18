@@ -16,9 +16,11 @@
         "tightenco/ziggy": "^2.0"
     },
     "require-dev": {
+        "barryvdh/laravel-ide-helper": "^3.8",
         "dedoc/scramble": "^0.13.55",
         "fakerphp/faker": "^1.23",
         "larastan/larastan": "^3.16",
+        "laravel/boost": "^2.11",
         "laravel/breeze": "^2.4",
         "laravel/pail": "^1.2.2",
         "laravel/pint": "^1.24",
@@ -57,12 +59,15 @@
         "lint": [
             "vendor/bin/pint --test"
         ],
-        "stan": [
-            "vendor/bin/phpstan analyse --memory-limit=1G"
+        "phpstan": [
+            "./vendor/bin/phpstan analyse --memory-limit=2G"
+        ],
+        "ide-helper": [
+            "php artisan ide-helper:models -M"
         ],
         "test": [
             "@php artisan config:clear --ansi",
-            "@php artisan test"
+            "./vendor/bin/pest"
         ],
         "post-autoload-dump": [
             "Illuminate\\Foundation\\ComposerScripts::postAutoloadDump",

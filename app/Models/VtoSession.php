@@ -5,7 +5,6 @@ namespace App\Models;
 use App\Enums\VtoKind;
 use App\Enums\VtoStatus;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
-use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
@@ -21,10 +20,12 @@ use Illuminate\Support\Facades\URL;
  * @property Carbon|null $created_at
  * @property-read Garment $garment
  * @property-read ProfilePhoto|null $profilePhoto
+ *
+ * @mixin IdeHelperVtoSession
  */
 class VtoSession extends Model
 {
-    use HasFactory, HasUlids;
+    use HasUlids;
 
     protected $fillable = [
         'kind',
@@ -63,26 +64,31 @@ class VtoSession extends Model
         ];
     }
 
+    /** @return BelongsTo<User, $this> */
     public function requester(): BelongsTo
     {
         return $this->belongsTo(User::class, 'requester_id');
     }
 
+    /** @return BelongsTo<Group, $this> */
     public function group(): BelongsTo
     {
         return $this->belongsTo(Group::class);
     }
 
+    /** @return BelongsTo<Garment, $this> */
     public function garment(): BelongsTo
     {
         return $this->belongsTo(Garment::class);
     }
 
+    /** @return BelongsTo<ProfilePhoto, $this> */
     public function profilePhoto(): BelongsTo
     {
         return $this->belongsTo(ProfilePhoto::class);
     }
 
+    /** @return BelongsTo<Look, $this> */
     public function look(): BelongsTo
     {
         return $this->belongsTo(Look::class);

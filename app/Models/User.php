@@ -14,6 +14,9 @@ use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Laravel\Sanctum\HasApiTokens;
 
+/**
+ * @mixin IdeHelperUser
+ */
 class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */
@@ -49,11 +52,13 @@ class User extends Authenticatable
         ];
     }
 
+    /** @return HasMany<Group, $this> */
     public function ownedGroups(): HasMany
     {
         return $this->hasMany(Group::class, 'owner_id');
     }
 
+    /** @return BelongsToMany<Group, $this> */
     public function groups(): BelongsToMany
     {
         return $this->belongsToMany(Group::class, 'group_members')
@@ -61,31 +66,37 @@ class User extends Authenticatable
             ->withTimestamps();
     }
 
+    /** @return BelongsToMany<Group, $this> */
     public function activeGroups(): BelongsToMany
     {
         return $this->groups()->wherePivot('status', MemberStatus::Active->value);
     }
 
+    /** @return HasMany<ProfilePhoto, $this> */
     public function photos(): HasMany
     {
         return $this->hasMany(ProfilePhoto::class);
     }
 
+    /** @return HasOne<ProfilePhoto, $this> */
     public function activePhoto(): HasOne
     {
         return $this->hasOne(ProfilePhoto::class)->where('is_active', true)->latestOfMany();
     }
 
+    /** @return HasMany<VtoSession, $this> */
     public function vtoSessions(): HasMany
     {
         return $this->hasMany(VtoSession::class, 'requester_id');
     }
 
+    /** @return HasMany<Comment, $this> */
     public function comments(): HasMany
     {
         return $this->hasMany(Comment::class);
     }
 
+    /** @return HasMany<Vote, $this> */
     public function votes(): HasMany
     {
         return $this->hasMany(Vote::class);

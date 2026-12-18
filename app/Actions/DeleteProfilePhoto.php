@@ -4,7 +4,7 @@ namespace App\Actions;
 
 use App\Models\ProfilePhoto;
 use App\Models\User;
-use Illuminate\Support\Facades\Storage;
+use App\Support\Disks;
 
 class DeleteProfilePhoto
 {
@@ -14,7 +14,7 @@ class DeleteProfilePhoto
             abort(403);
         }
 
-        Storage::disk(config('filesystems.private_disk'))->delete($photo->storage_path);
+        Disks::privateDisk()->delete($photo->storage_path);
 
         $photo->forceFill([
             'is_active' => false,

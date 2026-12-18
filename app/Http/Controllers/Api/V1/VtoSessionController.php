@@ -5,8 +5,8 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\VtoSessionResource;
 use App\Models\VtoSession;
+use App\Support\Disks;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Storage;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class VtoSessionController extends Controller
@@ -25,7 +25,7 @@ class VtoSessionController extends Controller
     {
         abort_unless($session->result_path !== null, 404);
 
-        $disk = Storage::disk(config('filesystems.private_disk'));
+        $disk = Disks::privateDisk();
 
         abort_unless($disk->exists($session->result_path), 404);
 

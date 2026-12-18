@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\GroupJoinMode;
 use App\Enums\GroupStatus;
 use App\Enums\MemberStatus;
+use Database\Factories\GroupFactory;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -16,9 +17,12 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 /**
  * @property GroupStatus $status
  * @property GroupJoinMode $join_mode
+ *
+ * @mixin IdeHelperGroup
  */
 class Group extends Model
 {
+    /** @use HasFactory<GroupFactory> */
     use HasFactory, HasUlids;
 
     protected $fillable = [
@@ -43,11 +47,13 @@ class Group extends Model
         ];
     }
 
+    /** @return BelongsTo<User, $this> */
     public function owner(): BelongsTo
     {
         return $this->belongsTo(User::class, 'owner_id');
     }
 
+    /** @return BelongsToMany<User, $this> */
     public function members(): BelongsToMany
     {
         return $this->belongsToMany(User::class, 'group_members')
@@ -55,41 +61,49 @@ class Group extends Model
             ->withTimestamps();
     }
 
+    /** @return BelongsToMany<User, $this> */
     public function activeMembers(): BelongsToMany
     {
         return $this->members()->wherePivot('status', MemberStatus::Active->value);
     }
 
+    /** @return HasMany<Look, $this> */
     public function looks(): HasMany
     {
         return $this->hasMany(Look::class);
     }
 
+    /** @return BelongsTo<Look, $this> */
     public function currentLook(): BelongsTo
     {
         return $this->belongsTo(Look::class, 'current_look_id');
     }
 
+    /** @return HasMany<Vote, $this> */
     public function votes(): HasMany
     {
         return $this->hasMany(Vote::class);
     }
 
+    /** @return HasMany<Comment, $this> */
     public function comments(): HasMany
     {
         return $this->hasMany(Comment::class);
     }
 
+    /** @return HasMany<VtoSession, $this> */
     public function vtoSessions(): HasMany
     {
         return $this->hasMany(VtoSession::class);
     }
 
+    /** @return HasMany<GroupEvent, $this> */
     public function events(): HasMany
     {
         return $this->hasMany(GroupEvent::class);
     }
 
+    /** @return HasOne<Outcome, $this> */
     public function outcome(): HasOne
     {
         return $this->hasOne(Outcome::class);

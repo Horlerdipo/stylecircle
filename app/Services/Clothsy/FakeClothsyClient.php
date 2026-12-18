@@ -2,8 +2,9 @@
 
 namespace App\Services\Clothsy;
 
+use App\Support\Disks;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
 /**
@@ -40,7 +41,7 @@ class FakeClothsyClient implements ClothsyGateway
         Cache::put("clothsy:mock:tryon:{$id}", [
             'body' => $body,
             'ready_at' => now()->addSeconds(2),
-            'fails' => str_contains((string) $body['title'], '[fail]'),
+            'fails' => str_contains($body['title'], '[fail]'),
         ], now()->addHour());
 
         Cache::put("clothsy:mock:idem:{$idempotencyKey}", $id, now()->addDay());
@@ -50,6 +51,7 @@ class FakeClothsyClient implements ClothsyGateway
 
     public function getTryOn(string $tryOnId): array
     {
+        /** @var array{body: array<string, mixed>, ready_at: Carbon, fails: bool}|null $state */
         $state = Cache::get("clothsy:mock:tryon:{$tryOnId}");
 
         if (! is_array($state)) {
@@ -70,10 +72,11 @@ class FakeClothsyClient implements ClothsyGateway
         }
 
         $path = "mock-tryons/{$tryOnId}.jpg";
-        $disk = Storage::disk(config('filesystems.public_disk'));
+        $disk = Disks::publicDisk();
 
         if (! $disk->exists($path)) {
-            $disk->put($path, $this->renderPlaceholder((string) ($state['body']['title'] ?? 'Try-on')), 'public');
+            $title = $state['body']['title'] ?? null;
+            $disk->put($path, $this->renderPlaceholder(is_string($title) ? $title : 'Try-on'), ['visibility' => 'public']);
         }
 
         return [
@@ -91,12 +94,12 @@ class FakeClothsyClient implements ClothsyGateway
 
         for ($y = 0; $y < $height; $y++) {
             $shade = (int) (235 - ($y / $height) * 70);
-            $color = imagecolorallocate($image, $shade, $shade - 6, $shade - 12);
+            $color = intval(imagecolorallocate($image, $shade, $shade - 6, $shade - 12));
             imageline($image, 0, $y, $width, $y, $color);
         }
 
-        $ink = imagecolorallocate($image, 40, 40, 45);
-        $muted = imagecolorallocate($image, 110, 110, 120);
+        $ink = intval(imagecolorallocate($image, 40, 40, 45));
+        $muted = intval(imagecolorallocate($image, 110, 110, 120));
 
         imagestring($image, 5, 40, 60, 'AI-generated try-on', $ink);
         imagestring($image, 4, 40, 100, Str::limit($title, 40), $muted);

@@ -6,6 +6,9 @@ use App\Enums\OutcomeDecision;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
+/**
+ * @mixin IdeHelperOutcome
+ */
 class Outcome extends Model
 {
     protected $primaryKey = 'group_id';
@@ -33,11 +36,13 @@ class Outcome extends Model
         ];
     }
 
+    /** @return BelongsTo<Group, $this> */
     public function group(): BelongsTo
     {
         return $this->belongsTo(Group::class);
     }
 
+    /** @return BelongsTo<Garment, $this> */
     public function garment(): BelongsTo
     {
         return $this->belongsTo(Garment::class);

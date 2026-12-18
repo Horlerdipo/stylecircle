@@ -9,12 +9,12 @@ use App\Models\ProfilePhoto;
 use App\Models\VtoSession;
 use App\Services\Clothsy\ClothsyException;
 use App\Services\Clothsy\ClothsyGateway;
+use App\Support\Disks;
 use App\Support\TokenBucket;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\Storage;
 use Throwable;
 
 class StartVtoTryOn implements ShouldQueue
@@ -75,7 +75,7 @@ class StartVtoTryOn implements ShouldQueue
             $session->forceFill(['clothsy_tryon_id' => $result['id']])->save();
 
             PollVtoTryOn::dispatch($session->id)->onQueue($this->queue ?? 'vto')->delay(
-                now()->addSeconds((int) config('services.clothsy.poll_interval', 2))
+                now()->addSeconds($this->pollDelay())
             );
         } catch (ClothsyException $e) {
             $this->handleClothsyFailure($session, $e);
@@ -91,7 +91,7 @@ class StartVtoTryOn implements ShouldQueue
             return (string) $photo->clothsy_image_id;
         }
 
-        $disk = Storage::disk(config('filesystems.private_disk'));
+        $disk = Disks::privateDisk();
         $temporary = tempnam(sys_get_temp_dir(), 'sc-vto-');
 
         try {
@@ -113,7 +113,7 @@ class StartVtoTryOn implements ShouldQueue
 
     private function garmentUrl(VtoSession $session): string
     {
-        return Storage::disk(config('filesystems.public_disk'))->url($session->garment->image_path);
+        return Disks::publicDisk()->url($session->garment->image_path);
     }
 
     private function handleClothsyFailure(VtoSession $session, ClothsyException $e): void
@@ -165,5 +165,12 @@ class StartVtoTryOn implements ShouldQueue
         Cache::forget('vto:lock:'.$session->cache_key);
 
         event(new VtoSessionFailed($session));
+    }
+
+    private function pollDelay(): int
+    {
+        $value = config('services.clothsy.poll_interval');
+
+        return is_numeric($value) ? (int) $value : 2;
     }
 }

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Database\Factories\ProfilePhotoFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -12,9 +13,12 @@ use Illuminate\Support\Carbon;
 
 /**
  * @property Carbon|null $clothsy_image_expires_at
+ *
+ * @mixin IdeHelperProfilePhoto
  */
 class ProfilePhoto extends Model
 {
+    /** @use HasFactory<ProfilePhotoFactory> */
     use HasFactory, HasUlids, SoftDeletes;
 
     protected $fillable = [
@@ -36,11 +40,16 @@ class ProfilePhoto extends Model
         ];
     }
 
+    /** @return BelongsTo<User, $this> */
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
     }
 
+    /**
+     * @param  Builder<ProfilePhoto>  $query
+     * @return Builder<ProfilePhoto>
+     */
     public function scopeActive(Builder $query): Builder
     {
         return $query->where('is_active', true);

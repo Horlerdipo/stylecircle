@@ -6,9 +6,9 @@ use App\Exceptions\ApiException;
 use App\Models\ProfilePhoto;
 use App\Models\User;
 use App\Services\Clothsy\ClothsyGateway;
+use App\Support\Disks;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Throwable;
 
@@ -21,7 +21,7 @@ class StoreProfilePhoto
         $binary = $this->normalize($file->getRealPath());
         $sha256 = hash('sha256', $binary);
 
-        $disk = Storage::disk(config('filesystems.private_disk'));
+        $disk = Disks::privateDisk();
         $path = 'photos/'.$user->id.'/'.Str::ulid().'.jpg';
         $disk->put($path, $binary, ['visibility' => 'private']);
 
@@ -95,7 +95,7 @@ class StoreProfilePhoto
         $targetHeight = max(1, (int) round($height * $scale));
 
         $canvas = imagecreatetruecolor($targetWidth, $targetHeight);
-        $white = imagecolorallocate($canvas, 255, 255, 255);
+        $white = intval(imagecolorallocate($canvas, 255, 255, 255));
         imagefill($canvas, 0, 0, $white);
         imagecopyresampled($canvas, $source, 0, 0, 0, 0, $targetWidth, $targetHeight, $width, $height);
 

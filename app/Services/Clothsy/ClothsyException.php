@@ -18,16 +18,20 @@ class ClothsyException extends Exception
 
     public static function fromResponse(Response $response): self
     {
-        $body = $response->json() ?? [];
-        $code = $body['error']['code'] ?? $body['code'] ?? 'CLOTHSY_ERROR';
-        $message = $body['error']['message'] ?? $body['message'] ?? 'Clothsy request failed.';
+        $body = $response->json();
+        $body = is_array($body) ? $body : [];
+
+        $error = $body['error'] ?? null;
+        $error = is_array($error) ? $error : [];
+
+        $code = $error['code'] ?? $body['code'] ?? 'CLOTHSY_ERROR';
+        $message = $error['message'] ?? $body['message'] ?? 'Clothsy request failed.';
         $retryAfterHeader = $response->header('Retry-After');
-        $retryAfter = $retryAfterHeader !== '' ? (int) $retryAfterHeader : null;
 
         return new self(
             is_string($code) ? $code : 'CLOTHSY_ERROR',
             is_string($message) ? $message : 'Clothsy request failed.',
-            $retryAfter,
+            $retryAfterHeader !== '' ? (int) $retryAfterHeader : null,
             $response->status(),
         );
     }

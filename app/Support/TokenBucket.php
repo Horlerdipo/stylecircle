@@ -18,7 +18,9 @@ class TokenBucket
 
     public static function clothsyStarts(): self
     {
-        return new self('clothsy:starts', (int) config('services.clothsy.starts_per_minute', 10));
+        $limit = config('services.clothsy.starts_per_minute');
+
+        return new self('clothsy:starts', is_numeric($limit) ? (int) $limit : 10);
     }
 
     public function take(): bool
@@ -27,6 +29,10 @@ class TokenBucket
         $key = "token-bucket:{$this->name}:{$window}";
 
         $count = Cache::increment($key);
+
+        if (! is_int($count)) {
+            return false;
+        }
 
         if ($count === 1) {
             Cache::put($key, 1, $this->windowSeconds * 2);

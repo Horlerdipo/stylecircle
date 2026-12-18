@@ -8,11 +8,11 @@ use App\Events\VtoSessionFailed;
 use App\Models\VtoSession;
 use App\Services\Clothsy\ClothsyException;
 use App\Services\Clothsy\ClothsyGateway;
+use App\Support\Disks;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Throwable;
 
@@ -68,7 +68,7 @@ class PollVtoTryOn implements ShouldQueue
             ),
             default => self::dispatch($session->id)
                 ->onQueue($this->queue ?? 'vto')
-                ->delay(now()->addSeconds((int) config('services.clothsy.poll_interval', 2))),
+                ->delay(now()->addSeconds($this->pollDelay())),
         };
     }
 
@@ -83,7 +83,7 @@ class PollVtoTryOn implements ShouldQueue
         try {
             $image = $this->download($resultUrl);
 
-            $disk = Storage::disk(config('filesystems.private_disk'));
+            $disk = Disks::privateDisk();
             $resultPath = "vto/{$session->id}/result.jpg";
             $thumbnailPath = "vto/{$session->id}/thumb.jpg";
 
@@ -115,7 +115,7 @@ class PollVtoTryOn implements ShouldQueue
         // In mock mode the result is already on our public disk, so skip HTTP.
         if (config('services.clothsy.mock')) {
             $path = Str::after($url, '/storage/');
-            $bytes = Storage::disk(config('filesystems.public_disk'))->get($path);
+            $bytes = Disks::publicDisk()->get($path);
 
             if ($bytes !== null) {
                 return $bytes;
@@ -164,5 +164,12 @@ class PollVtoTryOn implements ShouldQueue
         Cache::forget('vto:lock:'.$session->cache_key);
 
         event(new VtoSessionFailed($session));
+    }
+
+    private function pollDelay(): int
+    {
+        $value = config('services.clothsy.poll_interval');
+
+        return is_numeric($value) ? (int) $value : 2;
     }
 }

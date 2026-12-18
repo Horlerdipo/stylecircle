@@ -5,6 +5,9 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
+/**
+ * @mixin IdeHelperGroupEvent
+ */
 class GroupEvent extends Model
 {
     protected $table = 'group_events';
@@ -34,6 +37,7 @@ class GroupEvent extends Model
         ];
     }
 
+    /** @return BelongsTo<Group, $this> */
     public function group(): BelongsTo
     {
         return $this->belongsTo(Group::class);

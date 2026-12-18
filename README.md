@@ -32,13 +32,17 @@ npm run dev                   # Vite on :5173, proxied through the app
 Open <http://localhost:8000>. Reverb listens on `:8080`, PostgreSQL on `:5432`,
 Redis on `:6390`.
 
-Run the test suite and static checks:
+Run the test suite and quality gates (PHPStan is at level 9 with Larastan):
 
 ```bash
-docker compose exec app php artisan test
-docker compose exec app vendor/bin/pint --test
-docker compose exec app vendor/bin/phpstan analyse
+docker compose exec app composer test        # Pest
+docker compose exec app composer phpstan     # PHPStan level 9
+docker compose exec app composer lint        # Pint, check only
+docker compose exec app composer ide-helper  # regenerate model docblocks
 ```
+
+Laravel Boost is installed (`composer require laravel/boost --dev`); run
+`php artisan boost:update` after pulling to refresh its guidelines and skills.
 
 Or run PHP on the host instead of in containers, once `.env` points at the
 published ports (`REDIS_PORT=6390`): `composer dev` starts the web server,

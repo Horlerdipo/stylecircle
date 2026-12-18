@@ -96,8 +96,11 @@ class LoginRequest extends FormRequest
             ? Auth::getProvider()->retrieveByCredentials(['email' => $email])
             : null;
 
+        $identifier = $user?->getAuthIdentifier();
+        $identifier = is_scalar($identifier) ? (string) $identifier : '';
+
         return $this->throttleKey = $user
-            ? 'user:'.$user->getAuthIdentifier().'|'.$this->ip()
+            ? 'user:'.$identifier.'|'.$this->ip()
             : Str::transliterate(Str::lower($this->string('email')).'|'.$this->ip());
     }
 }
