@@ -1,59 +1,81 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# Style Circle
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+Virtual try-on with social validation. A shopper tries on garments, packages the
+result as a **Style Group**, and friends vote and comment before the purchase.
 
-## About Laravel
+HackTheFashion 2026 — Try-On Commerce. Stack: Laravel 12 + Inertia/React,
+Laravel Reverb, Horizon, PostgreSQL, Redis, Clothsy AI.
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+The full architectural specification is in
+`Style Circle — Architectural Specification.md`. The versioned REST API under
+`/api/v1` is the product; Inertia pages are a first-party client of the same
+Actions.
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+## Requirements
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+- Docker with Compose v2
+- PHP 8.4 with `pdo_pgsql`, `redis`, `gd`
+- Node 22
 
-## Learning Laravel
+## Local setup
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework. You can also check out [Laravel Learn](https://laravel.com/learn), where you will be guided through building a modern Laravel application.
+```bash
+cp .env.example .env
+composer install
+npm install
+docker compose up -d          # app, reverb, horizon, scheduler, postgres, redis
+docker compose exec app php artisan key:generate
+docker compose exec app php artisan migrate --seed
+npm run dev                   # Vite on :5173, proxied through the app
+```
 
-If you don't feel like reading, [Laracasts](https://laracasts.com) can help. Laracasts contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+Open <http://localhost:8000>. Reverb listens on `:8080`, PostgreSQL on `:5432`,
+Redis on `:6390`.
 
-## Laravel Sponsors
+Run the test suite and static checks:
 
-We would like to extend our thanks to the following sponsors for funding Laravel development. If you are interested in becoming a sponsor, please visit the [Laravel Partners program](https://partners.laravel.com).
+```bash
+docker compose exec app php artisan test
+docker compose exec app vendor/bin/pint --test
+docker compose exec app vendor/bin/phpstan analyse
+```
 
-### Premium Partners
+Or run PHP on the host instead of in containers, once `.env` points at the
+published ports (`REDIS_PORT=6390`): `composer dev` starts the web server,
+Reverb, Horizon, logs and Vite together.
 
-- **[Vehikl](https://vehikl.com)**
-- **[Tighten Co.](https://tighten.co)**
-- **[Kirschbaum Development Group](https://kirschbaumdevelopment.com)**
-- **[64 Robots](https://64robots.com)**
-- **[Curotec](https://www.curotec.com/services/technologies/laravel)**
-- **[DevSquad](https://devsquad.com/hire-laravel-developers)**
-- **[Redberry](https://redberry.international/laravel-development)**
-- **[Active Logic](https://activelogic.com)**
+## Clothsy
 
-## Contributing
+Clothsy is the only rate-limited dependency: 12 try-on starts per minute per
+account, one credit per finished try-on, and the hackathon allocation is 100
+renders. Everything treats it as a queued, cached, priority-ordered service.
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+- `CLOTHSY_MOCK=1` (default) routes every call to a local fake, so development
+  and tests cost nothing. Keep it on unless you are deliberately spending a
+  credit.
+- `CLOTHSY_KEY` is server-side only and never reaches the browser.
+- Results are copied into our own storage within 24 hours; Clothsy result URLs
+  expire.
 
-## Code of Conduct
+## Layout
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+```
+app/Actions/            # business logic shared by web and API
+app/Http/Controllers/   # Api/V1 controllers and Web (Inertia) controllers
+app/Http/Resources/     # response shapes shared by both clients
+app/Models/  Enums/  Policies/  Events/  Jobs/
+app/Services/Clothsy/   # ClothsyClient and the mock
+resources/js/Pages/     # Board, Join, CreateGroup, Photos ...
+tests/Feature/Api/      # primary test suite
+```
 
-## Security Vulnerabilities
+## Object storage
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+Local disks are the default. To mirror production S3/MinIO:
 
-## License
+```bash
+docker compose --profile storage up -d
+```
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+then set `FILESYSTEM_PRIVATE_DISK=s3`, `FILESYSTEM_PUBLIC_DISK=s3_public`,
+`AWS_ENDPOINT=http://127.0.0.1:9000` and `AWS_USE_PATH_STYLE_ENDPOINT=true`.

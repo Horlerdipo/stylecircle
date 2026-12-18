@@ -35,7 +35,8 @@ x-app: &app
 services:
   app:
     <<: *app
-    command: php artisan serve --host=0.0.0.0 --port=8000
+    working_dir: /app/public
+    command: php -S 0.0.0.0:8000 -t . /app/vendor/laravel/framework/src/Illuminate/Foundation/resources/server.php
     ports:
       - "8000:8000"
 

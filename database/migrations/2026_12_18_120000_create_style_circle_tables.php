@@ -112,12 +112,18 @@ return new class extends Migration
             $table->foreignUlid('garment_id')->nullable()->constrained()->cascadeOnDelete();
             $table->ulid('look_id')->nullable()->index();
             $table->foreignUlid('user_id')->constrained()->cascadeOnDelete();
-            $table->foreignUlid('parent_id')->nullable()->constrained('comments')->cascadeOnDelete();
+            $table->ulid('parent_id')->nullable();
             $table->text('body');
             $table->softDeletes();
             $table->timestamps();
 
             $table->index(['group_id', 'created_at']);
+        });
+
+        // Self-referencing FK must be added after the primary key exists, since
+        // Laravel emits "add primary key" after the create statement on Postgres.
+        Schema::table('comments', function (Blueprint $table) {
+            $table->foreign('parent_id')->references('id')->on('comments')->cascadeOnDelete();
         });
 
         Schema::create('vto_sessions', function (Blueprint $table) {
