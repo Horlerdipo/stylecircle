@@ -4,8 +4,13 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Carbon;
 
 /**
+ * @property int $seq
+ * @property array<string, mixed> $payload
+ * @property Carbon|null $created_at
+ *
  * @mixin IdeHelperGroupEvent
  */
 class GroupEvent extends Model

@@ -2,10 +2,10 @@
 
 namespace App\Actions\Profile;
 
-use App\Exceptions\ApiException;
 use App\Models\ProfilePhoto;
 use App\Models\User;
 use App\Services\Clothsy\ClothsyGateway;
+use App\Services\Images\ImageNormalizer;
 use App\Support\Disks;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
@@ -14,11 +14,14 @@ use Throwable;
 
 final class StoreProfilePhoto
 {
-    public function __construct(private readonly ClothsyGateway $clothsy) {}
+    public function __construct(
+        private readonly ClothsyGateway $clothsy,
+        private readonly ImageNormalizer $images,
+    ) {}
 
     public function handle(User $user, UploadedFile $file): ProfilePhoto
     {
-        $binary = $this->normalize($file->getRealPath());
+        $binary = $this->images->toJpeg($file->getRealPath());
         $sha256 = hash('sha256', $binary);
 
         $disk = Disks::privateDisk();
@@ -70,42 +73,5 @@ final class StoreProfilePhoto
         } finally {
             @unlink($temporary);
         }
-    }
-
-    /**
-     * Clothsy wants a single-person JPEG or PNG under 4 MB. Normalize to a
-     * 1600 px JPEG so orientation, size and format are predictable.
-     */
-    private function normalize(string $absolutePath): string
-    {
-        $source = @imagecreatefromstring((string) file_get_contents($absolutePath));
-
-        if ($source === false) {
-            throw new ApiException(
-                'UNSUPPORTED_IMAGE',
-                'Upload a JPEG or PNG photo.',
-                422,
-            );
-        }
-
-        $width = imagesx($source);
-        $height = imagesy($source);
-        $scale = min(1, 1600 / max($width, $height));
-        $targetWidth = max(1, (int) round($width * $scale));
-        $targetHeight = max(1, (int) round($height * $scale));
-
-        $canvas = imagecreatetruecolor($targetWidth, $targetHeight);
-        $white = intval(imagecolorallocate($canvas, 255, 255, 255));
-        imagefill($canvas, 0, 0, $white);
-        imagecopyresampled($canvas, $source, 0, 0, 0, 0, $targetWidth, $targetHeight, $width, $height);
-
-        ob_start();
-        imagejpeg($canvas, null, 85);
-        $binary = (string) ob_get_clean();
-
-        imagedestroy($canvas);
-        imagedestroy($source);
-
-        return $binary;
     }
 }

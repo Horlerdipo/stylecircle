@@ -1,6 +1,9 @@
 <?php
 
 use App\Http\Controllers\Api\V1\Auth\GuestAuthController;
+use App\Http\Controllers\Api\V1\GarmentController;
+use App\Http\Controllers\Api\V1\GroupController;
+use App\Http\Controllers\Api\V1\GroupJoinController;
 use App\Http\Controllers\Api\V1\ProfilePhotoController;
 use App\Http\Controllers\Api\V1\VtoSessionController;
 use Illuminate\Support\Facades\Route;
@@ -8,6 +11,8 @@ use Illuminate\Support\Facades\Route;
 Route::post('/auth/guest', [GuestAuthController::class, 'store']);
 Route::post('/auth/upgrade', [GuestAuthController::class, 'upgrade'])
     ->middleware('auth:sanctum');
+
+Route::get('/garments', [GarmentController::class, 'index']);
 
 Route::get('/vto-sessions/{session}/image', [VtoSessionController::class, 'image'])
     ->middleware('signed')
@@ -19,4 +24,15 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::delete('/me/photos/{photo}', [ProfilePhotoController::class, 'destroy']);
 
     Route::get('/vto-sessions/{session}', [VtoSessionController::class, 'show']);
+
+    Route::post('/garments', [GarmentController::class, 'store']);
+
+    Route::post('/groups', [GroupController::class, 'store']);
+    Route::post('/groups/join', [GroupJoinController::class, 'store'])
+        ->middleware('throttle:20,1');
+    Route::get('/groups/{group}', [GroupController::class, 'show']);
+    Route::get('/groups/{group}/events', [GroupController::class, 'events']);
+    Route::patch('/groups/{group}', [GroupController::class, 'update']);
+    Route::post('/groups/{group}/invite/rotate', [GroupController::class, 'rotateInvite']);
+    Route::delete('/groups/{group}/members/{user}', [GroupController::class, 'destroyMember']);
 });

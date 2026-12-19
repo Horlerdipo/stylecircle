@@ -2,6 +2,8 @@
 
 namespace App\Actions\Vto;
 
+use App\Actions\Groups\RecordGroupEvent;
+use App\Enums\LookStatus;
 use App\Enums\VtoStatus;
 use App\Events\VtoSessionCompleted;
 use App\Models\VtoSession;
@@ -46,6 +48,7 @@ final class CompleteVtoSession
         $session->forceFill([
             'status' => VtoStatus::Succeeded,
             'result_path' => $resultPath,
+            'thumbnail_path' => $thumbnailPath,
             'result_expires_at' => now()->addDays(30),
             'completed_at' => now(),
             'error_code' => null,
@@ -54,7 +57,35 @@ final class CompleteVtoSession
 
         Cache::forget('vto:lock:'.$session->cache_key);
 
+        $this->markLook($session);
+
         event(new VtoSessionCompleted($session));
+    }
+
+    private function markLook(VtoSession $session): void
+    {
+        if ($session->look_id === null) {
+            return;
+        }
+
+        $look = $session->look;
+
+        if ($look === null) {
+            return;
+        }
+
+        $look->forceFill([
+            'status' => LookStatus::Ready,
+            'result_path' => $session->result_path,
+        ])->save();
+
+        if ($session->group_id !== null && $session->group !== null) {
+            app(RecordGroupEvent::class)->handle($session->group, 'LookReady', [
+                'look_id' => $look->id,
+                'version' => $look->version,
+                'image_url' => VtoSession::signedImageUrl($session),
+            ]);
+        }
     }
 
     private function download(string $url): string

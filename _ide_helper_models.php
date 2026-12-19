@@ -14,6 +14,7 @@
 namespace App\Models{
 /**
  * @property-read Group|null $group
+ * @property Carbon|null $created_at
  * @property string $id
  * @property string $group_id
  * @property string|null $garment_id
@@ -22,7 +23,6 @@ namespace App\Models{
  * @property string|null $parent_id
  * @property string $body
  * @property \Illuminate\Support\Carbon|null $deleted_at
- * @property \Illuminate\Support\Carbon|null $created_at
  * @property \Illuminate\Support\Carbon|null $updated_at
  * @property-read \App\Models\Garment|null $garment
  * @property-read Comment|null $parent
@@ -53,15 +53,15 @@ namespace App\Models{
 
 namespace App\Models{
 /**
+ * @property GarmentCategory $category
+ * @property GarmentSource $source
  * @property string $title
  * @property string $image_path
  * @property string $image_sha256
  * @property bool $vto_supported
  * @property string $id
- * @property \App\Enums\GarmentSource $source
  * @property string|null $merchant
  * @property string|null $product_url
- * @property \App\Enums\GarmentCategory $category
  * @property int|null $price_minor
  * @property string|null $currency
  * @property \Illuminate\Support\Carbon|null $created_at
@@ -99,6 +99,7 @@ namespace App\Models{
 /**
  * @property GroupStatus $status
  * @property GroupJoinMode $join_mode
+ * @property Carbon $expires_at
  * @property string $id
  * @property string $owner_id
  * @property string $title
@@ -107,7 +108,6 @@ namespace App\Models{
  * @property string|null $current_look_id
  * @property int $event_seq
  * @property int $member_cap
- * @property \Illuminate\Support\Carbon $expires_at
  * @property \Illuminate\Support\Carbon|null $created_at
  * @property \Illuminate\Support\Carbon|null $updated_at
  * @property-read \Illuminate\Database\Eloquent\Collection<int, \App\Models\User> $activeMembers
@@ -152,11 +152,11 @@ namespace App\Models{
 
 namespace App\Models{
 /**
- * @property string $group_id
  * @property int $seq
+ * @property array<string, mixed> $payload
+ * @property Carbon|null $created_at
+ * @property string $group_id
  * @property string $type
- * @property array<array-key, mixed> $payload
- * @property \Illuminate\Support\Carbon|null $created_at
  * @property-read \App\Models\Group $group
  * @method static \Illuminate\Database\Eloquent\Builder<static>|GroupEvent newModelQuery()
  * @method static \Illuminate\Database\Eloquent\Builder<static>|GroupEvent newQuery()
@@ -203,18 +203,19 @@ namespace App\Models{
 
 namespace App\Models{
 /**
+ * @property LookStatus $status
+ * @property Carbon|null $created_at
  * @property string $id
  * @property string $group_id
  * @property int $version
  * @property string|null $parent_look_id
  * @property string $created_by
  * @property string|null $note
- * @property \App\Enums\LookStatus $status
  * @property string|null $vto_session_id
  * @property string|null $result_path
- * @property \Illuminate\Support\Carbon|null $created_at
  * @property \Illuminate\Support\Carbon|null $updated_at
  * @property-read \App\Models\User $createdBy
+ * @property-read \App\Models\LookGarment|null $pivot
  * @property-read \Illuminate\Database\Eloquent\Collection<int, \App\Models\Garment> $garments
  * @property-read int|null $garments_count
  * @property-read \App\Models\Group $group
@@ -243,12 +244,31 @@ namespace App\Models{
 
 namespace App\Models{
 /**
+ * @property string $look_id
+ * @property string $garment_id
+ * @property string $slot
+ * @property int $position
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|LookGarment newModelQuery()
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|LookGarment newQuery()
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|LookGarment query()
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|LookGarment whereGarmentId($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|LookGarment whereLookId($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|LookGarment wherePosition($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|LookGarment whereSlot($value)
+ * @mixin \Eloquent
+ */
+	#[\AllowDynamicProperties]
+	class IdeHelperLookGarment {}
+}
+
+namespace App\Models{
+/**
  * @property string $group_id
  * @property \App\Enums\OutcomeDecision $decision
  * @property string|null $garment_id
  * @property int|null $confidence_before
  * @property int|null $confidence_after
- * @property \Illuminate\Support\Carbon $decided_at
+ * @property \Illuminate\Support\Carbon|null $decided_at
  * @property \Illuminate\Support\Carbon|null $created_at
  * @property \Illuminate\Support\Carbon|null $updated_at
  * @property-read \App\Models\Garment|null $garment
@@ -419,6 +439,8 @@ namespace App\Models{
  * @property string|null $result_path
  * @property \Illuminate\Support\Carbon|null $shared_to_group_at
  * @property \Illuminate\Support\Carbon|null $updated_at
+ * @property string|null $client_idempotency_key
+ * @property string|null $thumbnail_path
  * @property-read \App\Models\Group|null $group
  * @property-read \App\Models\Look|null $look
  * @property-read \App\Models\User $requester
@@ -427,6 +449,7 @@ namespace App\Models{
  * @method static \Illuminate\Database\Eloquent\Builder<static>|VtoSession query()
  * @method static \Illuminate\Database\Eloquent\Builder<static>|VtoSession whereAttempts($value)
  * @method static \Illuminate\Database\Eloquent\Builder<static>|VtoSession whereCacheKey($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|VtoSession whereClientIdempotencyKey($value)
  * @method static \Illuminate\Database\Eloquent\Builder<static>|VtoSession whereClothsyTryonId($value)
  * @method static \Illuminate\Database\Eloquent\Builder<static>|VtoSession whereCompletedAt($value)
  * @method static \Illuminate\Database\Eloquent\Builder<static>|VtoSession whereCreatedAt($value)
@@ -447,6 +470,7 @@ namespace App\Models{
  * @method static \Illuminate\Database\Eloquent\Builder<static>|VtoSession whereSharedToGroupAt($value)
  * @method static \Illuminate\Database\Eloquent\Builder<static>|VtoSession whereStartedAt($value)
  * @method static \Illuminate\Database\Eloquent\Builder<static>|VtoSession whereStatus($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|VtoSession whereThumbnailPath($value)
  * @method static \Illuminate\Database\Eloquent\Builder<static>|VtoSession whereUpdatedAt($value)
  * @mixin \Eloquent
  */

@@ -1,6 +1,8 @@
 <?php
 
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\Web\GroupPageController;
+use App\Http\Controllers\Web\JoinPageController;
 use Illuminate\Foundation\Application;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
@@ -12,6 +14,13 @@ Route::get('/', function () {
         'laravelVersion' => Application::VERSION,
         'phpVersion' => PHP_VERSION,
     ]);
+});
+
+Route::get('/c/{invite_code}', [JoinPageController::class, 'show'])->name('groups.join');
+
+Route::middleware('auth')->group(function () {
+    Route::get('/groups/new', [GroupPageController::class, 'create'])->name('groups.create');
+    Route::get('/groups/{group}', [GroupPageController::class, 'board'])->name('groups.board');
 });
 
 Route::get('/dashboard', function () {

@@ -2,6 +2,8 @@
 
 namespace App\Actions\Vto;
 
+use App\Actions\Groups\RecordGroupEvent;
+use App\Enums\LookStatus;
 use App\Enums\VtoStatus;
 use App\Events\VtoSessionFailed;
 use App\Models\VtoSession;
@@ -24,6 +26,31 @@ final class FailVtoSession
 
         Cache::forget('vto:lock:'.$session->cache_key);
 
+        $this->markLook($session);
+
         event(new VtoSessionFailed($session));
+    }
+
+    private function markLook(VtoSession $session): void
+    {
+        if ($session->look_id === null) {
+            return;
+        }
+
+        $look = $session->look;
+
+        if ($look === null) {
+            return;
+        }
+
+        $look->forceFill(['status' => LookStatus::Failed])->save();
+
+        if ($session->group_id !== null && $session->group !== null) {
+            app(RecordGroupEvent::class)->handle($session->group, 'LookFailed', [
+                'look_id' => $look->id,
+                'version' => $look->version,
+                'reason' => $session->error_message,
+            ]);
+        }
     }
 }

@@ -9,8 +9,15 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Support\Carbon;
 
 /**
+ * @mixin IdeHelperLook
+ */
+/**
+ * @property LookStatus $status
+ * @property Carbon|null $created_at
+ *
  * @mixin IdeHelperLook
  */
 class Look extends Model
@@ -54,10 +61,11 @@ class Look extends Model
         return $this->belongsTo(User::class, 'created_by');
     }
 
-    /** @return BelongsToMany<Garment, $this> */
+    /** @return BelongsToMany<Garment, $this, LookGarment> */
     public function garments(): BelongsToMany
     {
         return $this->belongsToMany(Garment::class, 'look_garments')
+            ->using(LookGarment::class)
             ->withPivot(['slot', 'position'])
             ->orderByPivot('position');
     }
