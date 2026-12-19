@@ -2,6 +2,7 @@
 
 namespace App\Actions\Garments;
 
+use App\DTOs\Garments\CreateGarmentData;
 use App\Exceptions\ApiException;
 use App\Models\Garment;
 use App\Services\Images\ImageNormalizer;
@@ -16,30 +17,18 @@ final class CreateGarment
 
     public function __construct(private readonly ImageNormalizer $images) {}
 
-    /**
-     * @param  array<string, mixed>  $data
-     */
-    public function handle(array $data, ?UploadedFile $file): Garment
+    public function handle(CreateGarmentData $data, ?UploadedFile $file): Garment
     {
-        $title = $data['title'] ?? null;
-        $category = $data['category'] ?? null;
-
-        if (! is_string($title) || ! is_string($category)) {
-            throw new ApiException('INVALID_GARMENT', 'A title and category are required.', 422);
-        }
-
         if ($file instanceof UploadedFile) {
             $source = 'upload';
             $binary = $this->images->toJpeg($file->getRealPath());
         } else {
-            $source = 'url';
-            $productUrl = $data['product_url'] ?? null;
-
-            if (! is_string($productUrl) || $productUrl === '') {
+            if ($data->productUrl === null) {
                 throw new ApiException('INVALID_IMAGE_URL', 'A garment image is required.', 422);
             }
 
-            $binary = $this->download($productUrl);
+            $source = 'url';
+            $binary = $this->download($data->productUrl);
         }
 
         $path = 'garments/'.Str::ulid().'.jpg';
@@ -47,12 +36,12 @@ final class CreateGarment
 
         return Garment::create([
             'source' => $source,
-            'merchant' => $data['merchant'] ?? null,
-            'product_url' => $data['product_url'] ?? null,
-            'title' => $title,
-            'category' => $category,
-            'price_minor' => $data['price_minor'] ?? null,
-            'currency' => $data['currency'] ?? null,
+            'merchant' => $data->merchant,
+            'product_url' => $data->productUrl,
+            'title' => $data->title,
+            'category' => $data->category,
+            'price_minor' => $data->priceMinor,
+            'currency' => $data->currency,
             'image_path' => $path,
             'image_sha256' => hash('sha256', $binary),
             'vto_supported' => true,

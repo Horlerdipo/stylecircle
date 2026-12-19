@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Actions\Profile\DeleteUserAccount;
 use App\Actions\Profile\UpdateUserProfile;
+use App\DTOs\Profile\UpdateProfileData;
 use App\Http\Requests\ProfileUpdateRequest;
 use App\Models\User;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
@@ -38,7 +39,10 @@ class ProfileController extends Controller
         /** @var User $user */
         $user = $request->user();
 
-        $action->handle($user, $request->validated());
+        /** @var array{name: string, email: string} $data */
+        $data = $request->validated();
+
+        $action->handle($user, UpdateProfileData::fromValidated($data));
 
         return Redirect::route('profile.edit');
     }

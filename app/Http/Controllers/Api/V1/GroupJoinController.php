@@ -21,10 +21,10 @@ class GroupJoinController extends Controller
 
         return response()->json([
             'data' => [
-                'group' => new GroupResource($result['group']->load('owner')),
-                'status' => $result['status']->value,
-                'joined' => $result['joined'],
+                'group' => new GroupResource($result->group->load('owner')),
+                'status' => $result->status->value,
+                'joined' => $result->joined,
             ],
-        ], $result['status'] === MemberStatus::Pending ? 202 : 200);
+        ], $result->status === MemberStatus::Pending ? 202 : 200);
     }
 }

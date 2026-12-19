@@ -50,18 +50,16 @@ class GroupPageController extends Controller
 
         $this->authorize('view', $group);
 
-        $data = $snapshot->handle($group, $user, 50);
+        $snapshotData = $snapshot->handle($group, $user, 50);
 
         return Inertia::render('Groups/Board', [
-            'group' => (new GroupResource($data['group']))->resolve(),
-            'members' => MemberResource::collection($data['members'])->resolve(),
-            'look' => $data['look'] === null ? null : (new LookResource($data['look']))->resolve(),
-            'garments' => GarmentResource::collection(
-                $data['look'] === null ? collect() : $data['look']->garments
-            )->resolve(),
-            'tallies' => $data['tallies'],
-            'comments' => CommentResource::collection($data['comments'])->resolve(),
-            'last_seq' => $data['last_seq'],
+            'group' => (new GroupResource($snapshotData->group))->resolve(),
+            'members' => MemberResource::collection($snapshotData->members)->resolve(),
+            'look' => $snapshotData->look === null ? null : (new LookResource($snapshotData->look))->resolve(),
+            'garments' => GarmentResource::collection($snapshotData->garments)->resolve(),
+            'tallies' => $snapshotData->tallies,
+            'comments' => CommentResource::collection($snapshotData->comments)->resolve(),
+            'last_seq' => $snapshotData->lastSeq,
             'canManage' => $user->can('update', $group),
         ]);
     }

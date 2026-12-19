@@ -7,6 +7,8 @@ use App\Actions\Groups\CreateGroup;
 use App\Actions\Groups\RemoveGroupMember;
 use App\Actions\Groups\RotateInviteCode;
 use App\Actions\Groups\UpdateGroup;
+use App\DTOs\Groups\CreateGroupData;
+use App\DTOs\Groups\UpdateGroupData;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\StoreGroupRequest;
 use App\Http\Requests\UpdateGroupRequest;
@@ -32,7 +34,7 @@ class GroupController extends Controller
         /** @var array{title: string, description?: string|null, garment_ids: array<int, string>, confidence_before?: int|null} $data */
         $data = $request->validated();
 
-        $group = $action->handle($user, $data);
+        $group = $action->handle($user, CreateGroupData::fromValidated($data));
         $look = $group->currentLook?->load('vtoSession', 'garments');
 
         return response()->json([
@@ -59,20 +61,17 @@ class GroupController extends Controller
             return response()->json(null, 304);
         }
 
-        $data = $snapshot->handle($group, $user);
-        $look = $data['look'];
+        $snapshotData = $snapshot->handle($group, $user);
 
         return response()->json([
             'data' => [
-                'group' => new GroupResource($data['group']),
-                'members' => MemberResource::collection($data['members']),
-                'look' => $look === null ? null : new LookResource($look),
-                'garments' => GarmentResource::collection(
-                    $look === null ? collect() : $look->garments
-                ),
-                'tallies' => $data['tallies'],
-                'comments' => CommentResource::collection($data['comments']),
-                'last_seq' => $data['last_seq'],
+                'group' => new GroupResource($snapshotData->group),
+                'members' => MemberResource::collection($snapshotData->members),
+                'look' => $snapshotData->look === null ? null : new LookResource($snapshotData->look),
+                'garments' => GarmentResource::collection($snapshotData->garments),
+                'tallies' => $snapshotData->tallies,
+                'comments' => CommentResource::collection($snapshotData->comments),
+                'last_seq' => $snapshotData->lastSeq,
             ],
         ], 200, ['ETag' => $etag]);
     }
@@ -96,7 +95,12 @@ class GroupController extends Controller
     {
         $this->authorize('update', $group);
 
-        return new GroupResource($action->handle($group, $request->validated())->load('owner'));
+        /** @var array{title?: string, description?: string|null, join_mode?: string, expires_at?: string} $data */
+        $data = $request->validated();
+
+        return new GroupResource(
+            $action->handle($group, UpdateGroupData::fromValidated($data))->load('owner')
+        );
     }
 
     public function rotateInvite(Group $group, RotateInviteCode $action): GroupResource

@@ -2,6 +2,7 @@
 
 namespace App\Actions\Groups;
 
+use App\DTOs\Groups\GroupEventData;
 use App\Enums\MemberStatus;
 use App\Exceptions\ApiException;
 use App\Models\Group;
@@ -31,8 +32,8 @@ final class RemoveGroupMember
             throw new ApiException('MEMBER_NOT_FOUND', 'That person is not in this circle.', 404);
         }
 
-        $this->recordEvent->handle($group, 'UserLeftGroup', [
+        $this->recordEvent->handle($group, new GroupEventData('UserLeftGroup', [
             'user_id' => $member->id,
-        ]);
+        ]));
     }
 }

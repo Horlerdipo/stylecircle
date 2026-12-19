@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Actions\Garments\CreateGarment;
+use App\DTOs\Garments\CreateGarmentData;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\StoreGarmentRequest;
 use App\Http\Resources\GarmentResource;
@@ -34,7 +35,13 @@ class GarmentController extends Controller
 
     public function store(StoreGarmentRequest $request, CreateGarment $action): JsonResponse
     {
-        $garment = $action->handle($request->validated(), $request->file('image'));
+        /** @var array{title: string, category: string, merchant?: string|null, price_minor?: int|null, currency?: string|null, product_url?: string|null} $data */
+        $data = $request->validated();
+
+        $garment = $action->handle(
+            CreateGarmentData::fromValidated($data),
+            $request->file('image'),
+        );
 
         return (new GarmentResource($garment))->response()->setStatusCode(201);
     }

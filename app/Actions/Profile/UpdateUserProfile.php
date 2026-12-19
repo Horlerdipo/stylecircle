@@ -2,16 +2,17 @@
 
 namespace App\Actions\Profile;
 
+use App\DTOs\Profile\UpdateProfileData;
 use App\Models\User;
 
 final class UpdateUserProfile
 {
-    /**
-     * @param  array<string, mixed>  $data
-     */
-    public function handle(User $user, array $data): User
+    public function handle(User $user, UpdateProfileData $data): User
     {
-        $user->fill($data);
+        $user->fill([
+            'name' => $data->name,
+            'email' => $data->email,
+        ]);
 
         if ($user->isDirty('email')) {
             $user->email_verified_at = null;

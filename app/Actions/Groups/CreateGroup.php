@@ -3,6 +3,8 @@
 namespace App\Actions\Groups;
 
 use App\Actions\Vto\CreateVtoSession;
+use App\DTOs\Groups\CreateGroupData;
+use App\DTOs\Groups\GroupEventData;
 use App\Enums\GroupJoinMode;
 use App\Enums\GroupStatus;
 use App\Enums\LookStatus;
@@ -27,21 +29,13 @@ final class CreateGroup
         private readonly RecordGroupEvent $recordEvent,
     ) {}
 
-    /**
-     * @param  array{
-     *     title: string,
-     *     description?: string|null,
-     *     garment_ids: array<int, string>,
-     *     confidence_before?: int|null
-     * }  $data
-     */
-    public function handle(User $owner, array $data): Group
+    public function handle(User $owner, CreateGroupData $data): Group
     {
         $garments = Garment::query()
-            ->whereIn('id', $data['garment_ids'])
+            ->whereIn('id', $data->garmentIds)
             ->get();
 
-        if ($garments->count() !== count($data['garment_ids'])) {
+        if ($garments->count() !== count($data->garmentIds)) {
             throw new ApiException('INVALID_GARMENTS', 'One or more garments do not exist.', 422);
         }
 
@@ -68,8 +62,8 @@ final class CreateGroup
         return DB::transaction(function () use ($owner, $data, $garments, $hero, $photo) {
             $group = Group::create([
                 'owner_id' => $owner->id,
-                'title' => $data['title'],
-                'description' => $data['description'] ?? null,
+                'title' => $data->title,
+                'description' => $data->description,
                 'invite_code' => InviteCode::unique(),
                 'join_mode' => GroupJoinMode::Open,
                 'status' => GroupStatus::Active,
@@ -108,7 +102,7 @@ final class CreateGroup
             Outcome::create([
                 'group_id' => $group->id,
                 'decision' => OutcomeDecision::Undecided,
-                'confidence_before' => $data['confidence_before'] ?? null,
+                'confidence_before' => $data->confidenceBefore,
                 'decided_at' => null,
             ]);
 
@@ -133,11 +127,11 @@ final class CreateGroup
 
             $look->save();
 
-            $this->recordEvent->handle($group, 'LookRendering', [
+            $this->recordEvent->handle($group, new GroupEventData('LookRendering', [
                 'look_id' => $look->id,
                 'version' => $look->version,
                 'status' => $look->status->value,
-            ]);
+            ]));
 
             $group->refresh();
 

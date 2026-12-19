@@ -2,7 +2,10 @@
 
 namespace App\Actions\Groups;
 
+use App\DTOs\Groups\GarmentTally;
+use App\DTOs\Groups\GroupSnapshot;
 use App\Models\Comment;
+use App\Models\Garment;
 use App\Models\Group;
 use App\Models\Look;
 use App\Models\User;
@@ -11,17 +14,7 @@ use Illuminate\Database\Eloquent\Collection;
 
 final class BuildGroupSnapshot
 {
-    /**
-     * @return array{
-     *     group: Group,
-     *     members: Collection<int, User>,
-     *     look: Look|null,
-     *     tallies: array<string, array{yes: int, no: int, mine: int|null}>,
-     *     comments: Collection<int, Comment>,
-     *     last_seq: int
-     * }
-     */
-    public function handle(Group $group, User $viewer, int $commentLimit = 20): array
+    public function handle(Group $group, User $viewer, int $commentLimit = 20): GroupSnapshot
     {
         $group->load([
             'owner',
@@ -30,25 +23,35 @@ final class BuildGroupSnapshot
             'currentLook.vtoSession',
         ]);
 
-        $tallies = [];
+        $counts = [];
 
         Vote::query()
             ->where('group_id', $group->id)
             ->get(['garment_id', 'user_id', 'value'])
-            ->each(function (Vote $vote) use (&$tallies, $viewer) {
-                $garmentId = $vote->garment_id;
-                $tallies[$garmentId] ??= ['yes' => 0, 'no' => 0, 'mine' => null];
+            ->each(function (Vote $vote) use (&$counts, $viewer) {
+                $counts[$vote->garment_id] ??= ['yes' => 0, 'no' => 0, 'mine' => null];
 
                 if ($vote->value === 1) {
-                    $tallies[$garmentId]['yes']++;
+                    $counts[$vote->garment_id]['yes']++;
                 } else {
-                    $tallies[$garmentId]['no']++;
+                    $counts[$vote->garment_id]['no']++;
                 }
 
                 if ($vote->user_id === $viewer->id) {
-                    $tallies[$garmentId]['mine'] = $vote->value;
+                    $counts[$vote->garment_id]['mine'] = $vote->value;
                 }
             });
+
+        $tallies = [];
+
+        foreach ($counts as $garmentId => $count) {
+            $tallies[$garmentId] = new GarmentTally(
+                garmentId: $garmentId,
+                yes: $count['yes'],
+                no: $count['no'],
+                mine: $count['mine'],
+            );
+        }
 
         $comments = Comment::query()
             ->with('user')
@@ -59,13 +62,20 @@ final class BuildGroupSnapshot
             ->reverse()
             ->values();
 
-        return [
-            'group' => $group,
-            'members' => $group->activeMembers,
-            'look' => $group->currentLook,
-            'tallies' => $tallies,
-            'comments' => $comments,
-            'last_seq' => $group->event_seq,
-        ];
+        /** @var Look|null $look */
+        $look = $group->currentLook()->first();
+
+        /** @var Collection<int, Garment> $garments */
+        $garments = $look === null ? new Collection : $look->garments;
+
+        return new GroupSnapshot(
+            group: $group,
+            members: $group->activeMembers,
+            look: $look,
+            garments: $garments,
+            tallies: $tallies,
+            comments: $comments,
+            lastSeq: $group->event_seq,
+        );
     }
 }

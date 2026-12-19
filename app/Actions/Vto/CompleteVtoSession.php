@@ -3,6 +3,7 @@
 namespace App\Actions\Vto;
 
 use App\Actions\Groups\RecordGroupEvent;
+use App\DTOs\Groups\GroupEventData;
 use App\Enums\LookStatus;
 use App\Enums\VtoStatus;
 use App\Events\VtoSessionCompleted;
@@ -80,11 +81,11 @@ final class CompleteVtoSession
         ])->save();
 
         if ($session->group_id !== null && $session->group !== null) {
-            app(RecordGroupEvent::class)->handle($session->group, 'LookReady', [
+            app(RecordGroupEvent::class)->handle($session->group, new GroupEventData('LookReady', [
                 'look_id' => $look->id,
                 'version' => $look->version,
                 'image_url' => VtoSession::signedImageUrl($session),
-            ]);
+            ]));
         }
     }
 

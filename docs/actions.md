@@ -20,6 +20,15 @@ storage, queues).
 7. No repositories, no generic base Action, no service-per-method. If a class
    does not map to a user-visible use case, it belongs in `App\Services` or
    `App\Support`.
+8. **No arrays at the boundary.** Every `handle()` input and return is a
+   scalar, model, or a readonly DTO in `app/DTOs`. Controllers translate
+   validated input into a DTO; they never pass `$request->validated()` to an
+   Action. The only arrays allowed are typed collections (`array<int, string>`
+   of ids) and JSON payloads inside `GroupEventData`; provider payloads from
+   `ClothsyGateway` are an external contract, not an Action boundary.
+9. A DTO states the use case in its constructor. Optional PATCH fields carry
+   an explicit `provided` flag (`UpdateGroupData::$descriptionProvided`) so
+   "clear this field" and "leave it alone" are distinguishable.
 
 ## Layout
 
@@ -33,6 +42,29 @@ app/Actions/
   Social/  CastVote, PostComment                            (Phase 5)
   Extract/ ExtractGarment                                   (Phase 6)
   Remix/   RemixLook                                        (Phase 7)
+```
+
+## DTOs
+
+```php
+final readonly class CreateGroupData
+{
+    /** @param array<int, string> $garmentIds */
+    public function __construct(
+        public string $title,
+        public ?string $description,
+        public array $garmentIds,
+        public ?int $confidenceBefore,
+    ) {}
+}
+```
+
+The Action signature alone answers "what goes in, what comes out":
+
+```php
+public function handle(User $owner, CreateGroupData $data): Group;
+public function handle(User $user, string $inviteCode): JoinGroupResult;
+public function handle(Group $group, User $viewer, int $commentLimit = 20): GroupSnapshot;
 ```
 
 ## Example

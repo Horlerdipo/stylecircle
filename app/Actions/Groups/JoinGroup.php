@@ -2,6 +2,8 @@
 
 namespace App\Actions\Groups;
 
+use App\DTOs\Groups\GroupEventData;
+use App\DTOs\Groups\JoinGroupResult;
 use App\Enums\GroupJoinMode;
 use App\Enums\GroupStatus;
 use App\Enums\MemberRole;
@@ -15,10 +17,7 @@ final class JoinGroup
 {
     public function __construct(private readonly RecordGroupEvent $recordEvent) {}
 
-    /**
-     * @return array{group: Group, status: MemberStatus, joined: bool}
-     */
-    public function handle(User $user, string $inviteCode): array
+    public function handle(User $user, string $inviteCode): JoinGroupResult
     {
         return DB::transaction(function () use ($user, $inviteCode) {
             $group = Group::query()
@@ -50,7 +49,7 @@ final class JoinGroup
                     throw new ApiException('REMOVED_FROM_GROUP', 'You were removed from this circle.', 403);
                 }
 
-                return ['group' => $group, 'status' => $status, 'joined' => false];
+                return new JoinGroupResult($group, $status, false);
             }
 
             $activeCount = DB::table('group_members')
@@ -76,8 +75,7 @@ final class JoinGroup
                 'updated_at' => now(),
             ]);
 
-            $this->recordEvent->handle(
-                $group,
+            $this->recordEvent->handle($group, new GroupEventData(
                 $status === MemberStatus::Active ? 'UserJoinedGroup' : 'JoinRequested',
                 [
                     'user' => [
@@ -85,15 +83,11 @@ final class JoinGroup
                         'name' => $user->name,
                     ],
                 ],
-            );
+            ));
 
             $group->refresh();
 
-            return [
-                'group' => $group,
-                'status' => $status,
-                'joined' => true,
-            ];
+            return new JoinGroupResult($group, $status, true);
         });
     }
 }

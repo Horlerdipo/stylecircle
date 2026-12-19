@@ -3,6 +3,7 @@
 namespace App\Actions\Vto;
 
 use App\Actions\Groups\RecordGroupEvent;
+use App\DTOs\Groups\GroupEventData;
 use App\Enums\LookStatus;
 use App\Enums\VtoStatus;
 use App\Events\VtoSessionFailed;
@@ -46,11 +47,11 @@ final class FailVtoSession
         $look->forceFill(['status' => LookStatus::Failed])->save();
 
         if ($session->group_id !== null && $session->group !== null) {
-            app(RecordGroupEvent::class)->handle($session->group, 'LookFailed', [
+            app(RecordGroupEvent::class)->handle($session->group, new GroupEventData('LookFailed', [
                 'look_id' => $look->id,
                 'version' => $look->version,
                 'reason' => $session->error_message,
-            ]);
+            ]));
         }
     }
 }

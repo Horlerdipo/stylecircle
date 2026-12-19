@@ -2,6 +2,7 @@
 
 namespace App\Actions\Groups;
 
+use App\DTOs\Groups\GroupEventData;
 use App\Models\Group;
 use App\Support\InviteCode;
 
@@ -13,9 +14,9 @@ final class RotateInviteCode
     {
         $group->forceFill(['invite_code' => InviteCode::unique()])->save();
 
-        $this->recordEvent->handle($group, 'GroupUpdated', [
+        $this->recordEvent->handle($group, new GroupEventData('GroupUpdated', [
             'fields' => ['invite_code'],
-        ]);
+        ]));
 
         $group->refresh();
 

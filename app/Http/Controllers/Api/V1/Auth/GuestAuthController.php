@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1\Auth;
 
 use App\Actions\Auth\CreateGuestUser;
 use App\Actions\Auth\UpgradeGuestAccount;
+use App\DTOs\Auth\UpgradeGuestData;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\UserResource;
 use App\Models\User;
@@ -38,12 +39,13 @@ class GuestAuthController extends Controller
         /** @var User $user */
         $user = $request->user();
 
+        /** @var array{name?: string, email: string, password: string} $data */
         $data = $request->validate([
             'name' => ['sometimes', 'string', 'max:60'],
             'email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')->ignore($user->id)],
             'password' => ['required', 'string', 'min:8', 'confirmed'],
         ]);
 
-        return new UserResource($action->handle($user, $data));
+        return new UserResource($action->handle($user, UpgradeGuestData::fromValidated($data)));
     }
 }
