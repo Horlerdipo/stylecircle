@@ -38,8 +38,9 @@ app/Actions/
   Profile/ StoreProfilePhoto, DeleteProfilePhoto, UpdateUserProfile, DeleteUserAccount
   Vto/     CreateVtoSession, StartVtoSession, PollVtoSession,
            CompleteVtoSession, FailVtoSession, ReconcileVtoSessions
-  Groups/  CreateGroup, JoinGroup, RecordGroupEvent          (Phase 4)
-  Social/  CastVote, PostComment                            (Phase 5)
+  Groups/  CreateGroup, JoinGroup, RecordGroupEvent, UpdateGroup,
+           RotateInviteCode, RemoveGroupMember, BuildGroupSnapshot,
+           CastVote, RetractVote, BuildTallies, PostComment, DeleteComment
   Extract/ ExtractGarment                                   (Phase 6)
   Remix/   RemixLook                                        (Phase 7)
 ```

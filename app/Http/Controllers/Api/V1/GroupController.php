@@ -69,7 +69,7 @@ class GroupController extends Controller
                 'members' => MemberResource::collection($snapshotData->members),
                 'look' => $snapshotData->look === null ? null : new LookResource($snapshotData->look),
                 'garments' => GarmentResource::collection($snapshotData->garments),
-                'tallies' => $snapshotData->tallies,
+                'tallies' => $snapshotData->tallies->toArray(),
                 'comments' => CommentResource::collection($snapshotData->comments),
                 'last_seq' => $snapshotData->lastSeq,
             ],

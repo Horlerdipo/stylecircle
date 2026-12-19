@@ -57,7 +57,7 @@ class GroupPageController extends Controller
             'members' => MemberResource::collection($snapshotData->members)->resolve(),
             'look' => $snapshotData->look === null ? null : (new LookResource($snapshotData->look))->resolve(),
             'garments' => GarmentResource::collection($snapshotData->garments)->resolve(),
-            'tallies' => $snapshotData->tallies,
+            'tallies' => $snapshotData->tallies->toArray(),
             'comments' => CommentResource::collection($snapshotData->comments)->resolve(),
             'last_seq' => $snapshotData->lastSeq,
             'canManage' => $user->can('update', $group),

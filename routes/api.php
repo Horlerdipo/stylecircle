@@ -1,10 +1,12 @@
 <?php
 
 use App\Http\Controllers\Api\V1\Auth\GuestAuthController;
+use App\Http\Controllers\Api\V1\CommentController;
 use App\Http\Controllers\Api\V1\GarmentController;
 use App\Http\Controllers\Api\V1\GroupController;
 use App\Http\Controllers\Api\V1\GroupJoinController;
 use App\Http\Controllers\Api\V1\ProfilePhotoController;
+use App\Http\Controllers\Api\V1\VoteController;
 use App\Http\Controllers\Api\V1\VtoSessionController;
 use Illuminate\Support\Facades\Route;
 
@@ -32,6 +34,13 @@ Route::middleware('auth:sanctum')->group(function () {
         ->middleware('throttle:20,1');
     Route::get('/groups/{group}', [GroupController::class, 'show']);
     Route::get('/groups/{group}/events', [GroupController::class, 'events']);
+    Route::get('/groups/{group}/tallies', [VoteController::class, 'index']);
+    Route::put('/groups/{group}/garments/{garment}/vote', [VoteController::class, 'update']);
+    Route::delete('/groups/{group}/garments/{garment}/vote', [VoteController::class, 'destroy']);
+    Route::get('/groups/{group}/comments', [CommentController::class, 'index']);
+    Route::post('/groups/{group}/comments', [CommentController::class, 'store'])
+        ->middleware('throttle:30,1');
+    Route::delete('/groups/{group}/comments/{comment}', [CommentController::class, 'destroy']);
     Route::patch('/groups/{group}', [GroupController::class, 'update']);
     Route::post('/groups/{group}/invite/rotate', [GroupController::class, 'rotateInvite']);
     Route::delete('/groups/{group}/members/{user}', [GroupController::class, 'destroyMember']);

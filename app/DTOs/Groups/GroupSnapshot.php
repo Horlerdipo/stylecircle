@@ -14,7 +14,6 @@ final readonly class GroupSnapshot
     /**
      * @param  Collection<int, User>  $members
      * @param  Collection<int, Garment>  $garments
-     * @param  array<string, GarmentTally>  $tallies
      * @param  Collection<int, Comment>  $comments
      */
     public function __construct(
@@ -22,7 +21,7 @@ final readonly class GroupSnapshot
         public Collection $members,
         public ?Look $look,
         public Collection $garments,
-        public array $tallies,
+        public Tallies $tallies,
         public Collection $comments,
         public int $lastSeq,
     ) {}
