@@ -86,6 +86,12 @@ class GroupPageController extends Controller
             'canManage' => $user->can('update', $group),
             'hasPhoto' => $user->photos()->active()->exists(),
             'extracts' => $extracts,
+            'catalog' => GarmentResource::collection(
+                Garment::query()->orderByDesc('created_at')->limit(48)->get()
+            )->resolve(),
+            'looks' => LookResource::collection(
+                $group->looks()->with(['garments', 'vtoSession'])->orderByDesc('version')->limit(20)->get()
+            )->resolve(),
         ]);
     }
 }

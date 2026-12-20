@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\V1\ExtractController;
 use App\Http\Controllers\Api\V1\GarmentController;
 use App\Http\Controllers\Api\V1\GroupController;
 use App\Http\Controllers\Api\V1\GroupJoinController;
+use App\Http\Controllers\Api\V1\LookController;
 use App\Http\Controllers\Api\V1\ProfilePhotoController;
 use App\Http\Controllers\Api\V1\VoteController;
 use App\Http\Controllers\Api\V1\VtoSessionController;
@@ -40,6 +41,9 @@ Route::middleware('auth:sanctum')->group(function () {
         ->middleware('throttle:20,1');
     Route::get('/groups/{group}', [GroupController::class, 'show']);
     Route::get('/groups/{group}/events', [GroupController::class, 'events']);
+    Route::get('/groups/{group}/looks', [LookController::class, 'index']);
+    Route::post('/groups/{group}/looks', [LookController::class, 'store']);
+    Route::post('/groups/{group}/looks/{look}/restore', [LookController::class, 'restore']);
     Route::get('/groups/{group}/tallies', [VoteController::class, 'index']);
     Route::put('/groups/{group}/garments/{garment}/vote', [VoteController::class, 'update']);
     Route::delete('/groups/{group}/garments/{garment}/vote', [VoteController::class, 'destroy']);

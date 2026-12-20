@@ -23,6 +23,8 @@ export default function Board({
     canManage,
     hasPhoto = false,
     extracts: initialExtracts = [],
+    catalog = [],
+    looks: initialLooks = [],
 }) {
     const { auth } = usePage().props;
     const userId = auth?.user?.id;
@@ -33,6 +35,7 @@ export default function Board({
     const [tallies, setTallies] = useState(initialTallies ?? {});
     const [comments, setComments] = useState(initialComments ?? []);
     const [extracts, setExtracts] = useState(initialExtracts ?? []);
+    const [looks, setLooks] = useState(initialLooks ?? []);
     const [online, setOnline] = useState([]);
     const [lastSeq, setLastSeq] = useState(Number(initialSeq ?? 0));
     const [commentBody, setCommentBody] = useState('');
@@ -43,6 +46,11 @@ export default function Board({
     const [error, setError] = useState(null);
     const [celebrate, setCelebrate] = useState(false);
     const [copied, setCopied] = useState(false);
+    const [remixOpen, setRemixOpen] = useState(false);
+    const [remixSelection, setRemixSelection] = useState([]);
+    const [remixNote, setRemixNote] = useState('');
+    const [remixBusy, setRemixBusy] = useState(false);
+    const [remixError, setRemixError] = useState(null);
 
     const lastSeqRef = useRef(lastSeq);
     const connectedRef = useRef(false);
@@ -56,6 +64,10 @@ export default function Board({
         setLook(initialLook);
         setLastSeq(Number(initialSeq ?? 0));
     }, [initialLook, initialSeq]);
+
+    useEffect(() => {
+        setLooks(initialLooks ?? []);
+    }, [initialLooks]);
 
     const upsertExtract = useCallback((update) => {
         setExtracts((current) => {
@@ -128,6 +140,13 @@ export default function Board({
 
                 case 'LookRendering':
                     setLook((current) => ({ ...(current ?? {}), status: 'rendering' }));
+                    break;
+
+                case 'GarmentRemixed':
+                case 'LookRestored':
+                    router.reload({
+                        only: ['look', 'garments', 'group', 'last_seq', 'looks', 'members'],
+                    });
                     break;
 
                 case 'UserJoinedGroup':
@@ -372,6 +391,81 @@ export default function Board({
         garments.find((garment) => garment.id === comment.garment_id)?.title ??
         null;
 
+    const remixCatalog = [
+        ...catalog,
+        ...garments.filter((garment) => !catalog.some((item) => item.id === garment.id)),
+    ];
+
+    const openRemix = () => {
+        setRemixSelection(garments.map((garment) => garment.id));
+        setRemixNote('');
+        setRemixError(null);
+        setRemixOpen(true);
+    };
+
+    const toggleRemixGarment = (garmentId) => {
+        setRemixSelection((current) => {
+            if (current.includes(garmentId)) {
+                return current.filter((id) => id !== garmentId);
+            }
+
+            if (current.length >= 6) {
+                return current;
+            }
+
+            return [...current, garmentId];
+        });
+    };
+
+    const submitRemix = async () => {
+        setRemixError(null);
+        const currentIds = garments.map((garment) => garment.id);
+        const add = remixSelection.filter((id) => !currentIds.includes(id));
+        const remove = currentIds.filter((id) => !remixSelection.includes(id));
+
+        if (add.length === 0 && remove.length === 0) {
+            setRemixError('Move at least one piece first.');
+            return;
+        }
+
+        try {
+            setRemixBusy(true);
+            const { data } = await axios.post(`/api/v1/groups/${group.id}/looks`, {
+                base_version: look?.version ?? 1,
+                add,
+                remove,
+                swap: [],
+                note: remixNote || null,
+            });
+
+            setRemixOpen(false);
+            setLook({ ...(look ?? {}), status: data.data.status, image_url: data.data.image_url });
+            router.reload({ only: ['look', 'garments', 'group', 'last_seq', 'looks'] });
+        } catch (exception) {
+            setRemixError(
+                exception.response?.data?.error?.message ?? 'That remix could not be saved.',
+            );
+        } finally {
+            setRemixBusy(false);
+        }
+    };
+
+    const restoreLook = async (lookId) => {
+        try {
+            setRemixBusy(true);
+            await axios.post(`/api/v1/groups/${group.id}/looks/${lookId}/restore`);
+            setRemixOpen(false);
+            setLook({ ...(look ?? {}), status: 'rendering' });
+            router.reload({ only: ['look', 'garments', 'group', 'last_seq', 'looks'] });
+        } catch (exception) {
+            setRemixError(
+                exception.response?.data?.error?.message ?? 'That look could not be restored.',
+            );
+        } finally {
+            setRemixBusy(false);
+        }
+    };
+
     const copyInvite = async () => {
         try {
             await navigator.clipboard.writeText(group.invite_url);
@@ -406,9 +500,16 @@ export default function Board({
                         )}
                     </div>
 
-                    <Button variant="ghost" size="sm" onClick={copyInvite} className="shrink-0">
-                        {copied ? 'Copied ✓' : 'Invite'}
-                    </Button>
+                    <div className="flex shrink-0 gap-2">
+                        {canManage && look && (
+                            <Button variant="soft" size="sm" onClick={openRemix}>
+                                Remix
+                            </Button>
+                        )}
+                        <Button variant="ghost" size="sm" onClick={copyInvite}>
+                            {copied ? 'Copied ✓' : 'Invite'}
+                        </Button>
+                    </div>
                 </div>
             }
         >
@@ -745,6 +846,135 @@ export default function Board({
                     </p>
                 </aside>
             </div>
+
+            {remixOpen && (
+                <div
+                    className="fixed inset-0 z-50 flex items-end justify-center bg-ink/50 sm:items-center sm:p-4"
+                    role="dialog"
+                    aria-modal="true"
+                    aria-label="Remix the look"
+                >
+                    <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-t-card bg-paper p-5 shadow-float sm:rounded-card sm:p-6">
+                        <div className="flex items-start justify-between gap-3">
+                            <div>
+                                <p className="text-xs font-semibold uppercase tracking-[0.2em] text-muted-2">
+                                    Remix · v{look?.version ?? 1}
+                                </p>
+                                <h2 className="font-display text-2xl text-ink">Move the pieces</h2>
+                                <p className="mt-1 text-sm text-muted">
+                                    Pick 1–6 pieces, one per category. Votes stay attached to each garment.
+                                </p>
+                            </div>
+                            <button
+                                type="button"
+                                onClick={() => setRemixOpen(false)}
+                                className="text-sm font-semibold text-muted hover:text-ink"
+                            >
+                                Close
+                            </button>
+                        </div>
+
+                        <div className="mt-4 grid grid-cols-3 gap-2 sm:grid-cols-4">
+                            {remixCatalog.map((garment) => {
+                                const selected = remixSelection.includes(garment.id);
+
+                                return (
+                                    <button
+                                        type="button"
+                                        key={garment.id}
+                                        onClick={() => toggleRemixGarment(garment.id)}
+                                        className={`overflow-hidden rounded-panel border text-left transition ${
+                                            selected
+                                                ? 'border-violet ring-2 ring-violet/30'
+                                                : 'border-line/70'
+                                        }`}
+                                    >
+                                        <img
+                                            src={garment.image_url}
+                                            alt={garment.title}
+                                            className="aspect-[3/4] w-full object-cover"
+                                        />
+                                        <span className="block truncate px-1.5 py-1 text-[10px] font-medium text-ink">
+                                            {garment.title}
+                                        </span>
+                                    </button>
+                                );
+                            })}
+                        </div>
+
+                        <label className="mt-4 block">
+                            <span className="text-sm font-medium text-ink">Note (optional)</span>
+                            <input
+                                value={remixNote}
+                                onChange={(event) => setRemixNote(event.target.value)}
+                                maxLength={160}
+                                placeholder="Swapped the jacket"
+                                className="mt-1 w-full rounded-panel border-line bg-paper text-sm text-ink focus:border-violet focus:ring-violet"
+                            />
+                        </label>
+
+                        {remixError && (
+                            <p className="mt-3 text-sm font-medium text-coral">{remixError}</p>
+                        )}
+
+                        <div className="mt-4 flex flex-col-reverse gap-2 sm:flex-row sm:justify-between">
+                            <Button variant="ghost" onClick={() => setRemixOpen(false)}>
+                                Cancel
+                            </Button>
+                            <Button onClick={submitRemix} disabled={remixBusy || remixSelection.length === 0}>
+                                {remixBusy ? 'Saving…' : 'Remix the look →'}
+                            </Button>
+                        </div>
+
+                        {looks.length > 1 && (
+                            <div className="mt-5 border-t border-line/70 pt-4">
+                                <p className="text-xs font-semibold uppercase tracking-wide text-muted">
+                                    History
+                                </p>
+                                <ul className="mt-2 divide-y divide-line/70">
+                                    {looks.map((item) => (
+                                        <li key={item.id} className="flex items-center justify-between gap-3 py-2">
+                                            <div className="flex min-w-0 items-center gap-2">
+                                                {item.image_url ? (
+                                                    <img
+                                                        src={item.image_url}
+                                                        alt={`Look v${item.version}`}
+                                                        className="h-12 w-9 rounded object-cover"
+                                                    />
+                                                ) : (
+                                                    <div className="grid h-12 w-9 place-items-center rounded bg-lav-1 text-[9px] text-muted">
+                                                        v{item.version}
+                                                    </div>
+                                                )}
+                                                <div className="min-w-0">
+                                                    <p className="text-sm font-semibold text-ink">
+                                                        v{item.version}
+                                                        {item.version === look?.version && ' · current'}
+                                                    </p>
+                                                    <p className="truncate text-xs text-muted">
+                                                        {item.note ?? item.status}
+                                                    </p>
+                                                </div>
+                                            </div>
+
+                                            {item.version !== look?.version && (
+                                                <button
+                                                    type="button"
+                                                    onClick={() => restoreLook(item.id)}
+                                                    disabled={remixBusy}
+                                                    className="shrink-0 text-xs font-semibold text-violet underline disabled:opacity-50"
+                                                >
+                                                    Restore
+                                                </button>
+                                            )}
+                                        </li>
+                                    ))}
+                                </ul>
+                            </div>
+                        )}
+                    </div>
+                </div>
+            )}
         </AuthenticatedLayout>
     );
 }

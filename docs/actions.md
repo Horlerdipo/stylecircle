@@ -40,7 +40,8 @@ app/Actions/
            CompleteVtoSession, FailVtoSession, ReconcileVtoSessions
   Groups/  CreateGroup, JoinGroup, RecordGroupEvent, UpdateGroup,
            RotateInviteCode, RemoveGroupMember, BuildGroupSnapshot,
-           CastVote, RetractVote, BuildTallies, PostComment, DeleteComment
+           BuildTallies, CastVote, RetractVote, PostComment, DeleteComment,
+           CreateLookVersion, RemixLook, RestoreLook
   Extract/ ExtractGarment, EnsureExtractQuota, ShareExtract
   Remix/   RemixLook                                        (Phase 7)
 ```

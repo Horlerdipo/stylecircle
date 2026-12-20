@@ -51,7 +51,11 @@ final class CreateVtoSession
             return $cached;
         }
 
-        $inFlight = $this->findInFlight($cacheKey, $requester, $kind);
+        // A look needs its own session so completion can mark that exact look
+        // ready; only Extract attaches to an in-flight render.
+        $inFlight = $kind === VtoKind::Extract
+            ? $this->findInFlight($cacheKey, $requester, $kind)
+            : null;
 
         if ($inFlight !== null) {
             return $inFlight;
