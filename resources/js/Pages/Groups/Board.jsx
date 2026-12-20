@@ -14,6 +14,8 @@ export default function Board({
     comments: initialComments,
     last_seq: initialSeq,
     canManage,
+    hasPhoto = false,
+    extracts: initialExtracts = [],
 }) {
     const { auth } = usePage().props;
     const userId = auth?.user?.id;
@@ -23,11 +25,13 @@ export default function Board({
     const [look, setLook] = useState(initialLook);
     const [tallies, setTallies] = useState(initialTallies ?? {});
     const [comments, setComments] = useState(initialComments ?? []);
+    const [extracts, setExtracts] = useState(initialExtracts ?? []);
     const [online, setOnline] = useState([]);
     const [lastSeq, setLastSeq] = useState(Number(initialSeq ?? 0));
     const [commentBody, setCommentBody] = useState('');
     const [commentGarment, setCommentGarment] = useState('');
     const [busyVote, setBusyVote] = useState(null);
+    const [busyExtract, setBusyExtract] = useState(null);
     const [busyComment, setBusyComment] = useState(false);
     const [error, setError] = useState(null);
 
@@ -128,6 +132,47 @@ export default function Board({
         };
     }, [group.id, applyEvent]);
 
+    const upsertExtract = useCallback((update) => {
+        setExtracts((current) => {
+            const index = current.findIndex((item) => item.id === update.id);
+
+            if (index === -1) {
+                return [update, ...current].slice(0, 12);
+            }
+
+            const next = [...current];
+            next[index] = { ...next[index], ...update };
+
+            return next;
+        });
+    }, []);
+
+    useEffect(() => {
+        if (!window.Echo || !userId) {
+            return undefined;
+        }
+
+        window.Echo.private(`user.${userId}`)
+            .listen('.VtoSessionCompleted', (event) =>
+                upsertExtract({
+                    id: event.session_id,
+                    status: 'succeeded',
+                    image_url: event.result_url,
+                }),
+            )
+            .listen('.VtoSessionUpdated', (event) =>
+                upsertExtract({ id: event.session_id, status: event.status }),
+            )
+            .listen('.VtoSessionFailed', (event) => {
+                upsertExtract({ id: event.session_id, status: 'failed' });
+                setError(event.message ?? 'A try-on failed.');
+            });
+
+        return () => {
+            window.Echo.leave(`user.${userId}`);
+        };
+    }, [userId, upsertExtract]);
+
     useEffect(() => {
         const connection = window.Echo?.connector?.pusher?.connection;
 
@@ -208,6 +253,44 @@ export default function Board({
             setError(exception.response?.data?.error?.message ?? 'Your vote could not be saved.');
         } finally {
             setBusyVote(null);
+        }
+    };
+
+    const extractGarment = async (garment) => {
+        setError(null);
+
+        if (!hasPhoto) {
+            setError('Add a try-on photo first — create a circle and upload one there.');
+            return;
+        }
+
+        setBusyExtract(garment.id);
+
+        try {
+            const { data } = await axios.post(
+                `/api/v1/groups/${group.id}/garments/${garment.id}/extract`,
+                {},
+                { headers: { 'Idempotency-Key': crypto.randomUUID() } },
+            );
+
+            upsertExtract({
+                ...data.data,
+                garment_id: garment.id,
+                garment_title: garment.title,
+            });
+        } catch (exception) {
+            setError(exception.response?.data?.error?.message ?? 'Your try-on could not be started.');
+        } finally {
+            setBusyExtract(null);
+        }
+    };
+
+    const shareExtract = async (sessionId) => {
+        try {
+            await axios.post(`/api/v1/vto-sessions/${sessionId}/share`);
+            upsertExtract({ id: sessionId, is_shared: true });
+        } catch (exception) {
+            setError(exception.response?.data?.error?.message ?? 'That try-on could not be shared.');
         }
     };
 
@@ -373,6 +456,17 @@ export default function Board({
                                             </button>
                                         )}
                                     </div>
+
+                                    {garment.vto_supported && (
+                                        <button
+                                            type="button"
+                                            disabled={busyExtract === garment.id}
+                                            onClick={() => extractGarment(garment)}
+                                            className="mt-2 w-full rounded-md border border-gray-300 px-3 py-1 text-xs font-semibold text-gray-700 disabled:opacity-50"
+                                        >
+                                            {busyExtract === garment.id ? 'Starting…' : 'Try on me'}
+                                        </button>
+                                    )}
                                 </article>
                             );
                         })}
@@ -404,6 +498,62 @@ export default function Board({
                                 </li>
                             ))}
                         </ul>
+                    </div>
+
+                    <div className="rounded-lg bg-white p-4 shadow-sm">
+                        <h3 className="text-sm font-semibold text-gray-900">Your try-ons</h3>
+
+                        {extracts.length === 0 ? (
+                            <p className="mt-2 text-sm text-gray-500">
+                                Tap “Try on me” on a garment to see it on your own photo.
+                            </p>
+                        ) : (
+                            <ul className="mt-3 space-y-3">
+                                {extracts.map((extract) => (
+                                    <li key={extract.id} className="flex gap-3">
+                                        {extract.image_url ? (
+                                            <img
+                                                src={extract.image_url}
+                                                alt="AI-generated try-on"
+                                                className="h-24 w-20 rounded object-cover"
+                                            />
+                                        ) : (
+                                            <div className="flex h-24 w-20 items-center justify-center rounded bg-gray-100 px-1 text-center text-[10px] text-gray-500">
+                                                {extract.status === 'failed' ? 'Failed' : 'Rendering…'}
+                                            </div>
+                                        )}
+
+                                        <div className="min-w-0 flex-1">
+                                            <p className="truncate text-sm font-medium text-gray-800">
+                                                {extract.garment_title ?? 'Garment'}
+                                            </p>
+
+                                            {extract.image_url ? (
+                                                <p className="text-[10px] uppercase tracking-wide text-gray-400">
+                                                    AI-generated try-on
+                                                </p>
+                                            ) : (
+                                                <p className="text-xs text-gray-500">{extract.status}</p>
+                                            )}
+
+                                            {extract.status === 'succeeded' && !extract.is_shared && (
+                                                <button
+                                                    type="button"
+                                                    onClick={() => shareExtract(extract.id)}
+                                                    className="mt-1 text-xs text-gray-600 underline"
+                                                >
+                                                    Share to circle
+                                                </button>
+                                            )}
+
+                                            {extract.is_shared && (
+                                                <p className="mt-1 text-xs text-green-700">Shared</p>
+                                            )}
+                                        </div>
+                                    </li>
+                                ))}
+                            </ul>
+                        )}
                     </div>
 
                     <div className="rounded-lg bg-white p-4 shadow-sm">

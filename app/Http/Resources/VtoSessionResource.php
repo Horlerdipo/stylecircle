@@ -27,9 +27,16 @@ class VtoSessionResource extends JsonResource
             'id' => $session->id,
             'kind' => $session->kind->value,
             'status' => $session->status->value,
+            'garment_id' => $session->garment_id,
             'queue_position' => $isQueued ? VtoSession::queuePositionFor($session) : null,
             'result_url' => $isSucceeded ? VtoSession::signedImageUrl($session) : null,
             'ai_label' => $isSucceeded,
+            'is_shared' => $session->shared_to_group_at !== null,
+            'shared_at' => $session->shared_to_group_at?->toIso8601String(),
+            'garment' => $this->whenLoaded('garment', fn () => [
+                'id' => $session->garment->id,
+                'title' => $session->garment->title,
+            ]),
             'error' => $session->error_code === null ? null : [
                 'code' => $session->error_code,
                 'message' => $session->error_message,

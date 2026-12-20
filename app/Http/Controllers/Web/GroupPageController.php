@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Web;
 
 use App\Actions\Groups\BuildGroupSnapshot;
 use App\Enums\MemberStatus;
+use App\Enums\VtoKind;
+use App\Enums\VtoStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\CommentResource;
 use App\Http\Resources\GarmentResource;
@@ -14,6 +16,7 @@ use App\Models\Garment;
 use App\Models\Group;
 use App\Models\GroupMember;
 use App\Models\User;
+use App\Models\VtoSession;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -52,6 +55,26 @@ class GroupPageController extends Controller
 
         $snapshotData = $snapshot->handle($group, $user, 50);
 
+        $extracts = VtoSession::query()
+            ->with('garment')
+            ->where('requester_id', $user->id)
+            ->where('group_id', $group->id)
+            ->where('kind', VtoKind::Extract->value)
+            ->latest('created_at')
+            ->limit(12)
+            ->get()
+            ->map(fn (VtoSession $session) => [
+                'id' => $session->id,
+                'status' => $session->status->value,
+                'garment_id' => $session->garment_id,
+                'garment_title' => $session->garment->title,
+                'image_url' => $session->status === VtoStatus::Succeeded
+                    ? VtoSession::signedImageUrl($session)
+                    : null,
+                'is_shared' => $session->shared_to_group_at !== null,
+            ])
+            ->values();
+
         return Inertia::render('Groups/Board', [
             'group' => (new GroupResource($snapshotData->group))->resolve(),
             'members' => MemberResource::collection($snapshotData->members)->resolve(),
@@ -61,6 +84,8 @@ class GroupPageController extends Controller
             'comments' => CommentResource::collection($snapshotData->comments)->resolve(),
             'last_seq' => $snapshotData->lastSeq,
             'canManage' => $user->can('update', $group),
+            'hasPhoto' => $user->photos()->active()->exists(),
+            'extracts' => $extracts,
         ]);
     }
 }

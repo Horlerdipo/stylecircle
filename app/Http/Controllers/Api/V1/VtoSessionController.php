@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Actions\Extract\ShareExtract;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\VtoSessionResource;
 use App\Models\VtoSession;
@@ -16,6 +17,13 @@ class VtoSessionController extends Controller
         $this->authorize('view', $session);
 
         return new VtoSessionResource($session);
+    }
+
+    public function share(VtoSession $session, ShareExtract $action): VtoSessionResource
+    {
+        $this->authorize('view', $session);
+
+        return new VtoSessionResource($action->handle($session)->loadMissing('garment'));
     }
 
     /**

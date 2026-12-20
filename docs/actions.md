@@ -41,7 +41,7 @@ app/Actions/
   Groups/  CreateGroup, JoinGroup, RecordGroupEvent, UpdateGroup,
            RotateInviteCode, RemoveGroupMember, BuildGroupSnapshot,
            CastVote, RetractVote, BuildTallies, PostComment, DeleteComment
-  Extract/ ExtractGarment                                   (Phase 6)
+  Extract/ ExtractGarment, EnsureExtractQuota, ShareExtract
   Remix/   RemixLook                                        (Phase 7)
 ```
 

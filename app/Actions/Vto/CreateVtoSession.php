@@ -12,6 +12,7 @@ use App\Models\Look;
 use App\Models\ProfilePhoto;
 use App\Models\User;
 use App\Models\VtoSession;
+use App\Support\VtoCacheKey;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 
@@ -25,20 +26,32 @@ final class CreateVtoSession
         ?Group $group = null,
         ?Look $look = null,
         int $priority = 5,
+        ?string $clientIdempotencyKey = null,
     ): VtoSession {
         if (! $garment->vto_supported) {
             throw new ApiException('GARMENT_NOT_TRYABLE', 'This garment cannot be tried on.', 422);
         }
 
-        $cacheKey = hash('sha256', $photo->sha256.$garment->image_sha256.$garment->title);
+        if ($clientIdempotencyKey !== null) {
+            $replay = VtoSession::query()
+                ->where('requester_id', $requester->id)
+                ->where('client_idempotency_key', $clientIdempotencyKey)
+                ->first();
 
-        $cached = $this->cachedSession($cacheKey);
+            if ($replay instanceof VtoSession) {
+                return $replay;
+            }
+        }
+
+        $cacheKey = $this->cacheKey($photo, $garment);
+
+        $cached = $this->findCached($cacheKey, $kind);
 
         if ($cached !== null) {
             return $cached;
         }
 
-        $inFlight = $this->inFlightSession($cacheKey, $requester);
+        $inFlight = $this->findInFlight($cacheKey, $requester, $kind);
 
         if ($inFlight !== null) {
             return $inFlight;
@@ -52,6 +65,7 @@ final class CreateVtoSession
             'garment_id' => $garment->id,
             'profile_photo_id' => $photo->id,
             'cache_key' => $cacheKey,
+            'client_idempotency_key' => $clientIdempotencyKey,
             'status' => VtoStatus::Queued,
             'priority' => $priority,
             'queued_at' => now(),
@@ -68,10 +82,16 @@ final class CreateVtoSession
         return $session;
     }
 
-    private function cachedSession(string $cacheKey): ?VtoSession
+    public function cacheKey(ProfilePhoto $photo, Garment $garment): string
+    {
+        return VtoCacheKey::for($photo, $garment);
+    }
+
+    public function findCached(string $cacheKey, ?VtoKind $kind = null): ?VtoSession
     {
         return VtoSession::query()
             ->where('cache_key', $cacheKey)
+            ->when($kind !== null, fn ($query) => $query->where('kind', $kind?->value))
             ->where('status', VtoStatus::Succeeded->value)
             ->where(function ($query) {
                 $query->whereNull('result_expires_at')
@@ -85,7 +105,7 @@ final class CreateVtoSession
      * Same person, same garment, already rendering: attach instead of paying
      * for a second render.
      */
-    private function inFlightSession(string $cacheKey, User $requester): ?VtoSession
+    public function findInFlight(string $cacheKey, User $requester, ?VtoKind $kind = null): ?VtoSession
     {
         if (! Cache::has("vto:lock:{$cacheKey}")) {
             return null;
@@ -94,6 +114,7 @@ final class CreateVtoSession
         return VtoSession::query()
             ->where('cache_key', $cacheKey)
             ->where('requester_id', $requester->id)
+            ->when($kind !== null, fn ($query) => $query->where('kind', $kind?->value))
             ->whereIn('status', [
                 VtoStatus::Queued->value,
                 VtoStatus::Uploading->value,

@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\V1\Auth\GuestAuthController;
 use App\Http\Controllers\Api\V1\CommentController;
+use App\Http\Controllers\Api\V1\ExtractController;
 use App\Http\Controllers\Api\V1\GarmentController;
 use App\Http\Controllers\Api\V1\GroupController;
 use App\Http\Controllers\Api\V1\GroupJoinController;
@@ -26,6 +27,11 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::delete('/me/photos/{photo}', [ProfilePhotoController::class, 'destroy']);
 
     Route::get('/vto-sessions/{session}', [VtoSessionController::class, 'show']);
+    Route::post('/vto-sessions/{session}/share', [VtoSessionController::class, 'share']);
+
+    Route::post('/groups/{group}/garments/{garment}/extract', [ExtractController::class, 'store'])
+        ->middleware('idempotency');
+    Route::get('/groups/{group}/vto-sessions', [ExtractController::class, 'index']);
 
     Route::post('/garments', [GarmentController::class, 'store']);
 
