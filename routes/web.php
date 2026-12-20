@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\Web\DashboardController;
 use App\Http\Controllers\Web\GroupPageController;
 use App\Http\Controllers\Web\JoinPageController;
 use Illuminate\Foundation\Application;
@@ -23,9 +24,9 @@ Route::middleware('auth')->group(function () {
     Route::get('/groups/{group}', [GroupPageController::class, 'board'])->name('groups.board');
 });
 
-Route::get('/dashboard', function () {
-    return Inertia::render('Dashboard');
-})->middleware(['auth', 'verified'])->name('dashboard');
+Route::get('/dashboard', DashboardController::class)
+    ->middleware('auth')
+    ->name('dashboard');
 
 Route::middleware('auth')->group(function () {
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
