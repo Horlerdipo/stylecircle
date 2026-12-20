@@ -48,7 +48,8 @@ test('a member can comment on a garment and it is broadcast', function () {
         ])
         ->assertCreated()
         ->assertJsonPath('data.body', 'That jacket looks great on you.')
-        ->assertJsonPath('data.user.id', $this->friend->id);
+        ->assertJsonPath('data.user.id', $this->friend->id)
+        ->assertJsonPath('data.garment.title', $this->garment->title);
 
     $this->assertDatabaseHas('comments', [
         'group_id' => $this->group->id,
@@ -63,7 +64,8 @@ test('a member can comment on a garment and it is broadcast', function () {
 
     Event::assertDispatched(
         GroupEventBroadcast::class,
-        fn (GroupEventBroadcast $event) => $event->type === 'CommentPosted',
+        fn (GroupEventBroadcast $event) => $event->type === 'CommentPosted'
+            && $event->payload['comment']['garment']['title'] === $this->garment->title,
     );
 });
 

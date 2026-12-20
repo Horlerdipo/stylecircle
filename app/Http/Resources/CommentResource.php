@@ -26,6 +26,10 @@ class CommentResource extends JsonResource
                 'id' => $this->user->id,
                 'name' => $this->user->name,
             ]),
+            'garment' => $this->whenLoaded('garment', fn () => $this->garment === null ? null : [
+                'id' => $this->garment->id,
+                'title' => $this->garment->title,
+            ]),
             'created_at' => $this->created_at?->toIso8601String(),
         ];
     }

@@ -24,7 +24,7 @@ final class BuildGroupSnapshot
         ]);
 
         $comments = Comment::query()
-            ->with('user')
+            ->with(['user', 'garment'])
             ->where('group_id', $group->id)
             ->latest('created_at')
             ->limit($commentLimit)

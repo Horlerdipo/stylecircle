@@ -22,7 +22,7 @@ class CommentController extends Controller
         $this->authorize('view', $group);
 
         $query = Comment::query()
-            ->with('user')
+            ->with(['user', 'garment'])
             ->where('group_id', $group->id)
             ->orderBy('id');
 

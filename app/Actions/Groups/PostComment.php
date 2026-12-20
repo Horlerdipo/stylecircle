@@ -6,6 +6,7 @@ use App\DTOs\Groups\GroupEventData;
 use App\DTOs\Groups\PostCommentData;
 use App\Exceptions\ApiException;
 use App\Models\Comment;
+use App\Models\Garment;
 use App\Models\Group;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
@@ -17,11 +18,15 @@ final class PostComment
 
     public function handle(User $user, Group $group, PostCommentData $data): Comment
     {
-        if ($data->garmentId !== null) {
+        $garment = $data->garmentId === null
+            ? null
+            : Garment::query()->whereKey($data->garmentId)->first();
+
+        if ($garment !== null) {
             $inGroup = DB::table('look_garments')
                 ->join('looks', 'looks.id', '=', 'look_garments.look_id')
                 ->where('looks.group_id', $group->id)
-                ->where('look_garments.garment_id', $data->garmentId)
+                ->where('look_garments.garment_id', $garment->id)
                 ->exists();
 
             if (! $inGroup) {
@@ -57,7 +62,7 @@ final class PostComment
 
         RateLimiter::hit($rateKey, 2);
 
-        return DB::transaction(function () use ($user, $group, $data) {
+        return DB::transaction(function () use ($user, $group, $data, $garment) {
             $comment = Comment::create([
                 'group_id' => $group->id,
                 'garment_id' => $data->garmentId,
@@ -78,11 +83,15 @@ final class PostComment
                         'id' => $user->id,
                         'name' => $user->name,
                     ],
+                    'garment' => $garment === null ? null : [
+                        'id' => $garment->id,
+                        'title' => $garment->title,
+                    ],
                     'created_at' => $comment->created_at?->toIso8601String(),
                 ],
             ]));
 
-            return $comment->load('user');
+            return $comment->load(['user', 'garment']);
         });
     }
 }

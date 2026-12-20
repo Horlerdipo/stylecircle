@@ -261,6 +261,11 @@ export default function Board({
         }
     };
 
+    const garmentName = (comment) =>
+        comment.garment?.title ??
+        garments.find((garment) => garment.id === comment.garment_id)?.title ??
+        null;
+
     const [copied, setCopied] = useState(false);
 
     const copyInvite = async () => {
@@ -420,6 +425,11 @@ export default function Board({
                                         )}
                                     </div>
                                     <p className="text-gray-600">{comment.body}</p>
+                                    {comment.garment_id && (
+                                        <p className="mt-0.5 text-xs text-gray-400">
+                                            on {garmentName(comment) ?? 'a garment'}
+                                        </p>
+                                    )}
                                 </li>
                             ))}
                             {comments.length === 0 && (
@@ -440,6 +450,13 @@ export default function Board({
                                     </option>
                                 ))}
                             </select>
+                            {commentGarment && (
+                                <p className="text-xs text-gray-500">
+                                    Commenting on{' '}
+                                    {garments.find((garment) => garment.id === commentGarment)?.title ??
+                                        'this garment'}
+                                </p>
+                            )}
                             <textarea
                                 value={commentBody}
                                 onChange={(event) => setCommentBody(event.target.value)}
