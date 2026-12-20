@@ -6,6 +6,7 @@ use App\Models\Comment;
 use App\Models\Garment;
 use App\Models\Group;
 use App\Models\Look;
+use App\Models\Outcome;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Collection;
 
@@ -24,5 +25,6 @@ final readonly class GroupSnapshot
         public Tallies $tallies,
         public Collection $comments,
         public int $lastSeq,
+        public ?Outcome $outcome,
     ) {}
 }

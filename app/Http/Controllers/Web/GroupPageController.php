@@ -12,6 +12,7 @@ use App\Http\Resources\GarmentResource;
 use App\Http\Resources\GroupResource;
 use App\Http\Resources\LookResource;
 use App\Http\Resources\MemberResource;
+use App\Http\Resources\OutcomeResource;
 use App\Models\Garment;
 use App\Models\Group;
 use App\Models\GroupMember;
@@ -92,6 +93,43 @@ class GroupPageController extends Controller
             'looks' => LookResource::collection(
                 $group->looks()->with(['garments', 'vtoSession'])->orderByDesc('version')->limit(20)->get()
             )->resolve(),
+            'outcome' => $snapshotData->outcome === null
+                ? null
+                : (new OutcomeResource($snapshotData->outcome))->resolve(),
+            'canClose' => $user->can('close', $group),
+            'pendingMembers' => $group->isOwnedBy($user)
+                ? GroupMember::query()
+                    ->with('user')
+                    ->where('group_id', $group->id)
+                    ->where('status', 'pending')
+                    ->get()
+                    ->map(fn (GroupMember $member) => [
+                        'id' => $member->user_id,
+                        'name' => $member->user->name,
+                    ])
+                    ->values()
+                    ->all()
+                : [],
+        ]);
+    }
+
+    public function outcome(Request $request, Group $group): Response
+    {
+        /** @var User $user */
+        $user = $request->user();
+
+        $this->authorize('view', $group);
+
+        $outcome = $group->outcome()->first();
+        $look = $group->currentLook()->with('garments')->first();
+
+        return Inertia::render('Groups/Outcome', [
+            'group' => (new GroupResource($group->load('owner')))->resolve(),
+            'outcome' => $outcome === null ? null : (new OutcomeResource($outcome))->resolve(),
+            'garments' => GarmentResource::collection(
+                $look === null ? collect() : $look->garments
+            )->resolve(),
+            'canClose' => $user->can('close', $group),
         ]);
     }
 }

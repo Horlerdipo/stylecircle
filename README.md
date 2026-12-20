@@ -1,90 +1,118 @@
 # Style Circle
 
-Virtual try-on with social validation. A shopper tries on garments, packages the
-result as a **Style Group**, and friends vote and comment before the purchase.
+**Try it on. Ask the circle. Buy the yes.**
 
-HackTheFashion 2026 — Try-On Commerce. Stack: Laravel 12 + Inertia/React,
-Laravel Reverb, Horizon, PostgreSQL, Redis, Clothsy AI.
+Style Circle turns virtual try-on into a group decision. A shopper tries on a
+garment, shares the look with friends, and buys only after the circle votes and
+comments. The confidence delta is recorded, so the return-risk story is
+measurable rather than a claim.
 
-The full architectural specification is in
-`Style Circle — Architectural Specification.md`. The versioned REST API under
-`/api/v1` is the product; Inertia pages are a first-party client of the same
-Actions.
+HackTheFashion 2026 · Try-On Commerce · Laravel 12 + Inertia/React + Reverb +
+Horizon + Clothsy AI.
 
-## Requirements
+![Board](docs/screenshots/board.jpg)
 
-- Docker with Compose v2
-- PHP 8.4 with `pdo_pgsql`, `redis`, `gd`
-- Node 22
-
-## Local setup
+## Demo in one command
 
 ```bash
 cp .env.example .env
 composer install
 npm install
-docker compose up -d          # app, reverb, horizon, scheduler, postgres, redis
+docker compose up -d
 docker compose exec app php artisan key:generate
-docker compose exec app php artisan migrate --seed
+docker compose exec app php artisan migrate:fresh --seed
 docker compose exec app php artisan storage:link
-npm run dev                   # Vite on :5173, proxied through the app
+npm run build
 ```
 
-Open <http://localhost:8000>. Reverb listens on `:8080`, PostgreSQL on `:5432`,
-Redis on `:6390`.
+Open <http://localhost:8000>.
 
-Run the test suite and quality gates (PHPStan is at level 9 with Larastan):
+| What | Value |
+| --- | --- |
+| Owner account | `demo@stylecircle.app` / `password` |
+| Friend accounts | `tayo@stylecircle.app`, `zee@stylecircle.app` / `password` |
+| Demo invite | <http://localhost:8000/c/DEMO2026SC> |
+| Mock Clothsy | `CLOTHSY_MOCK=true` in `.env` (default) |
+
+The seeded circle, **Date night in Lagos**, is fully rendered: look v1, votes,
+comments, and a shared friend try-on. Nothing in the demo spends Clothsy
+credits.
+
+## What you can do
+
+- **Try on** — photo + consent gate, normalized upload, Clothsy pre-upload, queued render.
+- **Create a circle** — 3-step mobile-first flow (photo → garments → details), invite link.
+- **Join** — guest or account, open or approval mode, presence and live board.
+- **Vote and comment** — optimistic votes, live tallies, 1-per-2s comments with garment context.
+- **Extract** — “Try on me”, per-user quota, private signed results, share to circle.
+- **Remix** — append-only look versions, swaps/add/remove, restore, live look updates.
+- **Close** — decision + confidence before/after, read-only board afterwards.
+- **Ops** — retention purge, circle expiry, queue reconciliation, Horizon.
+
+## Testing
 
 ```bash
-docker compose exec app composer test        # Pest
-docker compose exec app composer phpstan     # PHPStan level 9
-docker compose exec app composer lint        # Pint, check only
-docker compose exec app composer ide-helper  # regenerate model docblocks
+docker compose exec app composer test     # Pest
+docker compose exec app composer phpstan  # PHPStan level 9 + Larastan
+docker compose exec app composer lint     # Pint, check only
 ```
 
-Laravel Boost is installed (`composer require laravel/boost --dev`); run
-`php artisan boost:update` after pulling to refresh its guidelines and skills.
+Manual test checklist: [`docs/testing.md`](docs/testing.md)
+Video script and submission copy: [`docs/demo-script.md`](docs/demo-script.md)
+Design system: [`docs/ui.md`](docs/ui.md)
+Action conventions: [`docs/actions.md`](docs/actions.md)
 
-Or run PHP on the host instead of in containers, once `.env` points at the
-published ports (`REDIS_PORT=6390`): `composer dev` starts the web server,
-Reverb, Horizon, logs and Vite together.
+API docs are generated with Scramble at `/docs/api`.
 
-## Clothsy
+## Clothsy modes
 
-Clothsy is the only rate-limited dependency: 12 try-on starts per minute per
-account, one credit per finished try-on, and the hackathon allocation is 100
-renders. Everything treats it as a queued, cached, priority-ordered service.
+- **Mock (default)** — `CLOTHSY_MOCK=true` routes every call to a local fake
+  that renders placeholder results in ~2 seconds. Development, tests, the
+  seeded demo, and k6 never touch the provider.
+- **Live** — set `CLOTHSY_KEY` and `CLOTHSY_MOCK=false`. The key is server-side
+  only. Treat the 100-credit hackathon budget as scarce: caching, in-flight
+  dedupe, per-user and per-circle extract quotas, and a circuit breaker are
+  already in place.
 
-- `CLOTHSY_MOCK=1` (default) routes every call to a local fake, so development
-  and tests cost nothing. Keep it on unless you are deliberately spending a
-  credit.
-- `CLOTHSY_KEY` is server-side only and never reaches the browser.
-- Results are copied into our own storage within 24 hours; Clothsy result URLs
-  expire.
+## Architecture
 
-## Layout
+The versioned REST API under `/api/v1` is the product; Inertia pages are a
+first-party client of the same Actions and Resources. Business logic lives in
+`app/Actions`, one class per use case, typed DTOs in and out.
 
-Business logic lives in `app/Actions` — one class per use case, shared by the API
-and Inertia controllers. The convention and enforcement rules are documented in
-[`docs/actions.md`](docs/actions.md).
+See `Style Circle — Architectural Specification.md` for the full design and
+[`docs/actions.md`](docs/actions.md) for the conventions.
 
 ```
-app/Actions/            # business logic shared by web and API
-app/Http/Controllers/   # Api/V1 controllers and Web (Inertia) controllers
-app/Http/Resources/     # response shapes shared by both clients
-app/Models/  Enums/  Policies/  Events/  Jobs/
-app/Services/Clothsy/   # ClothsyClient and the mock
-resources/js/Pages/     # Board, Join, CreateGroup, Photos ...
-tests/Feature/Api/      # primary test suite
+app/Actions/      Auth, Profile, Garments, Groups, Vto, Extract
+app/DTOs/         typed Action inputs/outputs
+app/Events/       group envelope + private user events
+app/Jobs/         thin queue wrappers
+app/Services/     Clothsy client + fake, image normalizer
+resources/js/     Inertia pages, design system, Echo
+tests/Feature/    API, realtime, web; tests/Unit architecture rules
 ```
 
-## Object storage
+## Load checks
 
-Local disks are the default. To mirror production S3/MinIO:
+k6 scripts for the join storm and vote/comment path live in
+[`tests/k6`](tests/k6/README.md). Run them against the **mock** stack only.
+
+## Production image
 
 ```bash
-docker compose --profile storage up -d
+docker compose -f compose.prod.yaml up -d --build
 ```
 
-then set `FILESYSTEM_PRIVATE_DISK=s3`, `FILESYSTEM_PUBLIC_DISK=s3_public`,
-`AWS_ENDPOINT=http://127.0.0.1:9000` and `AWS_USE_PATH_STYLE_ENDPOINT=true`.
+The `prod` Docker target installs no-dev Composer dependencies and builds Vite
+assets at image build time. The compose file is prototype-grade (PHP's built-in
+server, seeded demo, local disk storage) — put TLS and a real web server in
+front for public traffic, and point `FILESYSTEM_*` at S3/R2.
+
+## Known gaps
+
+- The board doesn't render other members' shared extracts yet.
+- Approval mode has API + UI for approving requests, but no notification email.
+- Tallies are computed from `votes` per request; the Redis coalescing layer is
+  deferred.
+- Profile page spacing is still being polished.

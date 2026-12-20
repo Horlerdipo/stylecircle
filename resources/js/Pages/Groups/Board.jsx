@@ -6,7 +6,7 @@ import Chip from '@/Components/ui/Chip';
 import Confetti from '@/Components/ui/Confetti';
 import Meter from '@/Components/ui/Meter';
 import Skeleton from '@/Components/ui/Skeleton';
-import { Head, router, usePage } from '@inertiajs/react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
 import axios from 'axios';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
@@ -25,11 +25,15 @@ export default function Board({
     extracts: initialExtracts = [],
     catalog = [],
     looks: initialLooks = [],
+    outcome = null,
+    canClose = false,
+    pendingMembers = [],
 }) {
     const { auth } = usePage().props;
     const userId = auth?.user?.id;
 
     const [group] = useState(initialGroup);
+    const isActive = group.status === 'active';
     const [members, setMembers] = useState(initialMembers ?? []);
     const [look, setLook] = useState(initialLook);
     const [tallies, setTallies] = useState(initialTallies ?? {});
@@ -149,10 +153,18 @@ export default function Board({
                     });
                     break;
 
+                case 'GroupClosed':
+                    router.reload({ only: ['group', 'outcome', 'last_seq', 'members', 'pendingMembers'] });
+                    break;
+
+                case 'JoinRejected':
+                    router.reload({ only: ['members', 'pendingMembers', 'group', 'last_seq'] });
+                    break;
+
                 case 'UserJoinedGroup':
                 case 'UserLeftGroup':
                 case 'GroupUpdated':
-                    router.reload({ only: ['members', 'group', 'last_seq'] });
+                    router.reload({ only: ['members', 'group', 'last_seq', 'pendingMembers'] });
                     break;
 
                 default:
@@ -466,6 +478,24 @@ export default function Board({
         }
     };
 
+    const approveMember = async (memberId) => {
+        try {
+            await axios.post(`/api/v1/groups/${group.id}/members/${memberId}/approve`);
+            router.reload({ only: ['members', 'pendingMembers', 'group', 'last_seq'] });
+        } catch (exception) {
+            setError(exception.response?.data?.error?.message ?? 'That request could not be approved.');
+        }
+    };
+
+    const rejectMember = async (memberId) => {
+        try {
+            await axios.post(`/api/v1/groups/${group.id}/members/${memberId}/reject`);
+            router.reload({ only: ['members', 'pendingMembers', 'group', 'last_seq'] });
+        } catch (exception) {
+            setError(exception.response?.data?.error?.message ?? 'That request could not be rejected.');
+        }
+    };
+
     const copyInvite = async () => {
         try {
             await navigator.clipboard.writeText(group.invite_url);
@@ -500,15 +530,25 @@ export default function Board({
                         )}
                     </div>
 
-                    <div className="flex shrink-0 gap-2">
-                        {canManage && look && (
+                    <div className="flex shrink-0 flex-wrap justify-end gap-2">
+                        {canManage && canClose && isActive && (
+                            <Link href={route('groups.outcome', { group: group.id })}>
+                                <Button variant="dark" size="sm">
+                                    Close
+                                </Button>
+                            </Link>
+                        )}
+                        {isActive && canManage && look && (
                             <Button variant="soft" size="sm" onClick={openRemix}>
                                 Remix
                             </Button>
                         )}
-                        <Button variant="ghost" size="sm" onClick={copyInvite}>
-                            {copied ? 'Copied ✓' : 'Invite'}
-                        </Button>
+                        {isActive && (
+                            <Button variant="ghost" size="sm" onClick={copyInvite}>
+                                {copied ? 'Copied ✓' : 'Invite'}
+                            </Button>
+                        )}
+                        {!isActive && <Chip variant="cream">Closed</Chip>}
                     </div>
                 </div>
             }
@@ -519,6 +559,68 @@ export default function Board({
                 {celebrate && <Confetti />}
 
                 <div className="space-y-4">
+                    {!isActive && (
+                        <Card className="bg-ink p-4 text-white">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                                <div>
+                                    <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-lav-3">
+                                        Circle closed
+                                    </p>
+                                    <p className="mt-1 font-display text-2xl">
+                                        {outcome?.decision === 'bought'
+                                            ? 'Bought it'
+                                            : outcome?.decision === 'skipped'
+                                              ? 'Skipped it'
+                                              : 'Still deciding'}
+                                    </p>
+                                </div>
+                                {outcome?.confidence_delta !== null && outcome?.confidence_delta !== undefined && (
+                                    <Chip variant="gold">
+                                        {outcome.confidence_delta >= 0 ? '+' : ''}
+                                        {outcome.confidence_delta} confidence
+                                    </Chip>
+                                )}
+                            </div>
+                            {outcome?.confidence_before !== null && outcome?.confidence_before !== undefined && (
+                                <p className="mt-2 text-sm text-white/70">
+                                    Confidence {outcome.confidence_before} before
+                                    {outcome.confidence_after !== null
+                                        ? ` → ${outcome.confidence_after} after`
+                                        : ''}
+                                </p>
+                            )}
+                        </Card>
+                    )}
+
+                    {canManage && pendingMembers.length > 0 && (
+                        <Card className="p-4">
+                            <h2 className="font-display text-xl text-ink">Join requests</h2>
+                            <ul className="mt-2 space-y-2">
+                                {pendingMembers.map((member) => (
+                                    <li key={member.id} className="flex items-center justify-between gap-2">
+                                        <span className="text-sm text-ink">{member.name}</span>
+                                        <div className="flex gap-2">
+                                            <button
+                                                type="button"
+                                                onClick={() => rejectMember(member.id)}
+                                                className="text-xs font-semibold text-muted underline"
+                                            >
+                                                Reject
+                                            </button>
+                                            <button
+                                                type="button"
+                                                onClick={() => approveMember(member.id)}
+                                                className="text-xs font-semibold text-violet underline"
+                                            >
+                                                Approve
+                                            </button>
+                                        </div>
+                                    </li>
+                                ))}
+                            </ul>
+                        </Card>
+                    )}
+
                     <Card className="flex items-center justify-between gap-3 bg-lav-1 p-3">
                         <div className="min-w-0">
                             <p className="text-[11px] font-semibold uppercase tracking-wide text-violet-deep">
@@ -620,6 +722,7 @@ export default function Board({
                                             {garment.title}
                                         </h3>
 
+                                        {isActive ? (
                                         <div className="mt-2 flex gap-2">
                                             <button
                                                 type="button"
@@ -646,9 +749,14 @@ export default function Board({
                                                 No {tally.no}
                                             </button>
                                         </div>
+                                        ) : (
+                                            <p className="mt-2 text-xs font-medium uppercase tracking-wide text-muted">
+                                                Yes {tally.yes} · No {tally.no} · voting closed
+                                            </p>
+                                        )}
 
                                         <div className="mt-2 flex items-center justify-between">
-                                            {tally.mine !== null ? (
+                                            {isActive && tally.mine !== null ? (
                                                 <button
                                                     type="button"
                                                     disabled={busy}
@@ -659,11 +767,11 @@ export default function Board({
                                                 </button>
                                             ) : (
                                                 <span className="text-[11px] text-muted-2">
-                                                    Your call
+                                                    {isActive ? 'Your call' : 'Voting closed'}
                                                 </span>
                                             )}
 
-                                            {garment.vto_supported && (
+                                            {isActive && garment.vto_supported && (
                                                 <button
                                                     type="button"
                                                     disabled={busyExtract === garment.id}
@@ -798,6 +906,7 @@ export default function Board({
                             )}
                         </ul>
 
+                        {isActive ? (
                         <form onSubmit={postComment} className="mt-3 space-y-2 border-t border-line/70 pt-3">
                             <select
                                 value={commentGarment}
@@ -839,6 +948,11 @@ export default function Board({
                                 {busyComment ? 'Posting…' : 'Post comment'}
                             </Button>
                         </form>
+                        ) : (
+                            <p className="mt-3 border-t border-line/70 pt-3 text-xs text-muted">
+                                Comments are closed. The board stays readable.
+                            </p>
+                        )}
                     </Card>
 
                     <p className="px-1 text-center text-[10px] uppercase tracking-wide text-muted-2">
@@ -847,7 +961,7 @@ export default function Board({
                 </aside>
             </div>
 
-            {remixOpen && (
+            {remixOpen && isActive && (
                 <div
                     className="fixed inset-0 z-50 flex items-end justify-center bg-ink/50 sm:items-center sm:p-4"
                     role="dialog"

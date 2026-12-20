@@ -22,6 +22,7 @@ Route::get('/c/{invite_code}', [JoinPageController::class, 'show'])->name('group
 Route::middleware('auth')->group(function () {
     Route::get('/groups/new', [GroupPageController::class, 'create'])->name('groups.create');
     Route::get('/groups/{group}', [GroupPageController::class, 'board'])->name('groups.board');
+    Route::get('/groups/{group}/outcome', [GroupPageController::class, 'outcome'])->name('groups.outcome');
 });
 
 Route::get('/dashboard', DashboardController::class)

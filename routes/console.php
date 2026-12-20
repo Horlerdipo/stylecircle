@@ -9,3 +9,5 @@ Artisan::command('inspire', function () {
 })->purpose('Display an inspiring quote');
 
 Schedule::command('vto:reconcile')->everyMinute()->withoutOverlapping();
+Schedule::command('groups:expire')->hourly();
+Schedule::command('vto:purge-results')->hourly();

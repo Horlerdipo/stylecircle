@@ -1,0 +1,16 @@
+# Build and runtime artefacts
+node_modules
+vendor
+.git
+.github
+.env
+.env.*
+storage/logs/*
+storage/framework/cache/*
+storage/framework/sessions/*
+storage/framework/views/*
+storage/app/*
+public/build
+public/storage
+docs/screenshots
+*.log

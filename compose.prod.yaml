@@ -1,0 +1,90 @@
+name: stylecircle-prod
+
+# Prototype-grade production compose: baked code, built assets, seeded demo.
+# For a real deployment put TLS in front of :8000/:8080 (Caddy/Nginx/Traefik)
+# and use managed Postgres/Redis/S3.
+#
+#   cp .env.example .env   # set APP_KEY, APP_URL, secrets, CLOTHSY_MOCK=false for live
+#   docker compose -f compose.prod.yaml up -d --build
+#
+# The web process uses PHP's built-in server, which is fine for a judged
+# prototype but not for public production traffic.
+
+x-app: &app
+  build:
+    context: .
+    dockerfile: docker/php/Dockerfile
+    target: prod
+  image: stylecircle/prod:latest
+  env_file: .env
+  environment:
+    APP_ENV: production
+    APP_DEBUG: "false"
+    DB_HOST: postgres
+    REDIS_HOST: redis
+    REDIS_PORT: 6379
+    REVERB_HOST: reverb
+    APP_URL: http://localhost:8000
+    CLOTHSY_MOCK: "true"
+  depends_on:
+    postgres:
+      condition: service_healthy
+    redis:
+      condition: service_healthy
+  volumes:
+    - app-storage:/app/storage/app
+
+services:
+  app:
+    <<: *app
+    command: >
+      sh -c "php artisan migrate --force &&
+             php artisan db:seed --force &&
+             cd public &&
+             php -S 0.0.0.0:8000 -t . /app/vendor/laravel/framework/src/Illuminate/Foundation/resources/server.php"
+    ports:
+      - "8000:8000"
+
+  reverb:
+    <<: *app
+    command: php artisan reverb:start --host=0.0.0.0 --port=8080
+    ports:
+      - "8080:8080"
+
+  horizon:
+    <<: *app
+    command: php artisan horizon
+
+  scheduler:
+    <<: *app
+    command: php artisan schedule:work
+
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: stylecircle
+      POSTGRES_USER: stylecircle
+      POSTGRES_PASSWORD: stylecircle
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U stylecircle -d stylecircle"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  pgdata:
+  redisdata:
+  app-storage:

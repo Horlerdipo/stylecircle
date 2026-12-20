@@ -23,5 +23,6 @@ class DatabaseSeeder extends Seeder
         ]);
 
         $this->call(GarmentSeeder::class);
+        $this->call(DemoSeeder::class);
     }
 }

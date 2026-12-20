@@ -54,4 +54,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::patch('/groups/{group}', [GroupController::class, 'update']);
     Route::post('/groups/{group}/invite/rotate', [GroupController::class, 'rotateInvite']);
     Route::delete('/groups/{group}/members/{user}', [GroupController::class, 'destroyMember']);
+    Route::post('/groups/{group}/members/{user}/approve', [GroupController::class, 'approveMember']);
+    Route::post('/groups/{group}/members/{user}/reject', [GroupController::class, 'rejectMember']);
+    Route::post('/groups/{group}/close', [GroupController::class, 'close']);
 });
