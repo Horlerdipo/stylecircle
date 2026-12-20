@@ -1,11 +1,53 @@
+import Button from '@/Components/ui/Button';
+import Card from '@/Components/ui/Card';
+import Chip from '@/Components/ui/Chip';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { Head, router } from '@inertiajs/react';
 import axios from 'axios';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
+
+const categories = ['all', 'top', 'bottom', 'dress', 'outerwear', 'shoes', 'accessory'];
+
+const stepLabels = ['Photo', 'Garments', 'Details'];
+
+function StepDots({ step }) {
+    return (
+        <div className="flex items-center gap-2">
+            {stepLabels.map((label, index) => {
+                const number = index + 1;
+                const active = step === number;
+                const done = step > number;
+
+                return (
+                    <div key={label} className="flex items-center gap-2">
+                        <span
+                            className={`grid h-7 w-7 place-items-center rounded-full text-xs font-bold ${
+                                active
+                                    ? 'bg-violet text-white'
+                                    : done
+                                      ? 'bg-lav-2 text-violet-deep'
+                                      : 'bg-cream-2 text-muted-2'
+                            }`}
+                        >
+                            {done ? '✓' : number}
+                        </span>
+                        {active && (
+                            <span className="text-xs font-semibold uppercase tracking-wide text-violet">
+                                {label}
+                            </span>
+                        )}
+                    </div>
+                );
+            })}
+        </div>
+    );
+}
 
 export default function Create({ garments, hasPhoto }) {
+    const [step, setStep] = useState(hasPhoto ? 2 : 1);
     const [photoReady, setPhotoReady] = useState(hasPhoto);
     const [photo, setPhoto] = useState({ file: null, adult: false, consent: false });
+    const [category, setCategory] = useState('all');
     const [form, setForm] = useState({
         title: '',
         description: '',
@@ -15,10 +57,26 @@ export default function Create({ garments, hasPhoto }) {
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState(null);
 
+    const filtered = useMemo(
+        () =>
+            category === 'all'
+                ? garments
+                : garments.filter((garment) => garment.category === category),
+        [garments, category],
+    );
+
+    const selected = useMemo(
+        () => garments.filter((garment) => form.garment_ids.includes(garment.id)),
+        [garments, form.garment_ids],
+    );
+
     const toggleGarment = (id) => {
         setForm((current) => {
             if (current.garment_ids.includes(id)) {
-                return { ...current, garment_ids: current.garment_ids.filter((x) => x !== id) };
+                return {
+                    ...current,
+                    garment_ids: current.garment_ids.filter((value) => value !== id),
+                };
             }
 
             if (current.garment_ids.length >= 6) {
@@ -35,7 +93,6 @@ export default function Create({ garments, hasPhoto }) {
 
         if (!photo.file) {
             setError('Choose a photo first.');
-
             return;
         }
 
@@ -48,8 +105,9 @@ export default function Create({ garments, hasPhoto }) {
             setBusy(true);
             await axios.post('/api/v1/me/photos', data);
             setPhotoReady(true);
+            setStep(2);
         } catch (exception) {
-            setError(exception.response?.data?.error?.message ?? 'The photo could not be uploaded.');
+            setError(exception.response?.data?.error?.message ?? 'That photo could not be uploaded.');
         } finally {
             setBusy(false);
         }
@@ -58,12 +116,6 @@ export default function Create({ garments, hasPhoto }) {
     const submit = async (event) => {
         event.preventDefault();
         setError(null);
-
-        if (form.garment_ids.length === 0) {
-            setError('Pick at least one garment.');
-
-            return;
-        }
 
         try {
             setBusy(true);
@@ -84,141 +136,274 @@ export default function Create({ garments, hasPhoto }) {
 
     return (
         <AuthenticatedLayout
-            header={<h2 className="text-xl font-semibold leading-tight text-gray-800">New Style Group</h2>}
+            header={
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                        <p className="text-xs font-semibold uppercase tracking-[0.2em] text-muted-2">
+                            New circle
+                        </p>
+                        <h1 className="font-display text-3xl leading-tight text-ink">
+                            Set the scene
+                        </h1>
+                    </div>
+                    <StepDots step={step} />
+                </div>
+            }
         >
-            <Head title="New Style Group" />
+            <Head title="New style circle" />
 
-            <div className="mx-auto max-w-5xl space-y-6 py-8 sm:px-6 lg:px-8">
-                {!photoReady && (
-                    <form onSubmit={uploadPhoto} className="rounded-lg bg-white p-6 shadow-sm">
-                        <h3 className="text-lg font-medium text-gray-900">First, your try-on photo</h3>
-                        <p className="mt-1 text-sm text-gray-600">
-                            One adult, full length, facing the camera. It stays private to you.
+            <div className="mx-auto max-w-3xl space-y-4 pb-24 sm:pb-6">
+                {step === 1 && (
+                    <Card className="p-5 sm:p-6">
+                        <Chip variant="violet">Step 1 · your photo</Chip>
+                        <h2 className="mt-2 font-display text-2xl text-ink">
+                            One photo, your fitting room
+                        </h2>
+                        <p className="mt-1 text-sm text-muted">
+                            Full length, one adult, facing the camera. It stays private to you —
+                            friends never see your photo.
                         </p>
 
-                        <input
-                            type="file"
-                            accept="image/jpeg,image/png"
-                            className="mt-4 block w-full text-sm"
-                            onChange={(event) => setPhoto({ ...photo, file: event.target.files?.[0] ?? null })}
-                        />
+                        <form onSubmit={uploadPhoto} className="mt-5 space-y-4">
+                            <label className="flex cursor-pointer flex-col items-center justify-center rounded-card border border-dashed border-lav-3 bg-lav-1/50 px-4 py-8 text-center">
+                                <span className="text-2xl">📷</span>
+                                <span className="mt-2 text-sm font-semibold text-violet-deep">
+                                    {photo.file ? photo.file.name : 'Tap to choose a photo'}
+                                </span>
+                                <span className="mt-1 text-xs text-muted">JPEG or PNG · up to 4 MB</span>
+                                <input
+                                    type="file"
+                                    accept="image/jpeg,image/png"
+                                    className="sr-only"
+                                    onChange={(event) =>
+                                        setPhoto({ ...photo, file: event.target.files?.[0] ?? null })
+                                    }
+                                />
+                            </label>
 
-                        <label className="mt-4 flex items-start gap-2 text-sm text-gray-700">
-                            <input
-                                type="checkbox"
-                                checked={photo.adult}
-                                onChange={(event) => setPhoto({ ...photo, adult: event.target.checked })}
-                            />
-                            I confirm I am an adult.
-                        </label>
+                            <label className="flex items-start gap-3 rounded-panel bg-cream-2 p-3 text-sm text-ink">
+                                <input
+                                    type="checkbox"
+                                    className="mt-0.5 rounded border-line text-violet focus:ring-violet"
+                                    checked={photo.adult}
+                                    onChange={(event) => setPhoto({ ...photo, adult: event.target.checked })}
+                                />
+                                I confirm I am an adult.
+                            </label>
 
-                        <label className="mt-2 flex items-start gap-2 text-sm text-gray-700">
-                            <input
-                                type="checkbox"
-                                checked={photo.consent}
-                                onChange={(event) => setPhoto({ ...photo, consent: event.target.checked })}
-                            />
-                            I consent to an AI-generated try-on of this photo.
-                        </label>
+                            <label className="flex items-start gap-3 rounded-panel bg-cream-2 p-3 text-sm text-ink">
+                                <input
+                                    type="checkbox"
+                                    className="mt-0.5 rounded border-line text-violet focus:ring-violet"
+                                    checked={photo.consent}
+                                    onChange={(event) => setPhoto({ ...photo, consent: event.target.checked })}
+                                />
+                                I consent to an AI-generated try-on of this photo.
+                            </label>
 
-                        <button
-                            type="submit"
-                            disabled={busy || !photo.adult || !photo.consent}
-                            className="mt-4 rounded-md bg-gray-900 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
-                        >
-                            {busy ? 'Uploading…' : 'Save photo'}
-                        </button>
-                    </form>
+                            {error && <p className="text-sm font-medium text-coral">{error}</p>}
+
+                            <Button
+                                type="submit"
+                                size="lg"
+                                className="w-full"
+                                disabled={busy || !photo.adult || !photo.consent}
+                            >
+                                {busy ? 'Uploading…' : 'Continue to garments →'}
+                            </Button>
+                        </form>
+                    </Card>
                 )}
 
-                <form onSubmit={submit} className="rounded-lg bg-white p-6 shadow-sm">
-                    <h3 className="text-lg font-medium text-gray-900">Name your circle</h3>
+                {step === 2 && (
+                    <>
+                        <Card className="p-5 sm:p-6">
+                            <div className="flex flex-wrap items-center justify-between gap-3">
+                                <div>
+                                    <Chip variant="violet">Step 2 · pick pieces</Chip>
+                                    <h2 className="mt-2 font-display text-2xl text-ink">
+                                        What are we styling?
+                                    </h2>
+                                </div>
+                                <span className="text-sm text-muted">
+                                    {form.garment_ids.length}/6 selected
+                                </span>
+                            </div>
 
-                    <div className="mt-4 grid gap-4 sm:grid-cols-2">
-                        <label className="block text-sm">
-                            <span className="text-gray-700">Title</span>
-                            <input
-                                className="mt-1 w-full rounded-md border-gray-300"
-                                value={form.title}
-                                onChange={(event) => setForm({ ...form, title: event.target.value })}
-                                maxLength={120}
-                                required
-                            />
-                        </label>
-
-                        <label className="block text-sm">
-                            <span className="text-gray-700">Confidence before (1–5, optional)</span>
-                            <select
-                                className="mt-1 w-full rounded-md border-gray-300"
-                                value={form.confidence_before}
-                                onChange={(event) => setForm({ ...form, confidence_before: event.target.value })}
-                            >
-                                <option value="">Skip</option>
-                                {[1, 2, 3, 4, 5].map((value) => (
-                                    <option key={value} value={value}>{value}</option>
+                            <div className="mt-4 flex gap-2 overflow-x-auto pb-1">
+                                {categories.map((item) => (
+                                    <button
+                                        key={item}
+                                        type="button"
+                                        onClick={() => setCategory(item)}
+                                        className={`shrink-0 rounded-pill px-3 py-1.5 text-xs font-semibold capitalize transition ${
+                                            category === item
+                                                ? 'bg-violet text-white'
+                                                : 'bg-cream-2 text-muted hover:text-ink'
+                                        }`}
+                                    >
+                                        {item}
+                                    </button>
                                 ))}
-                            </select>
-                        </label>
-                    </div>
+                            </div>
+                        </Card>
 
-                    <label className="mt-4 block text-sm">
-                        <span className="text-gray-700">Note (optional)</span>
-                        <textarea
-                            className="mt-1 w-full rounded-md border-gray-300"
-                            value={form.description}
-                            onChange={(event) => setForm({ ...form, description: event.target.value })}
-                            maxLength={500}
-                            rows={2}
-                        />
-                    </label>
+                        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+                            {filtered.map((garment) => {
+                                const isSelected = form.garment_ids.includes(garment.id);
 
-                    <h3 className="mt-6 text-lg font-medium text-gray-900">Pick garments (up to 6)</h3>
+                                return (
+                                    <button
+                                        type="button"
+                                        key={garment.id}
+                                        onClick={() => toggleGarment(garment.id)}
+                                        className={`group overflow-hidden rounded-panel border bg-paper text-left shadow-card transition ${
+                                            isSelected
+                                                ? 'border-violet ring-2 ring-violet/30'
+                                                : 'border-line/70'
+                                        }`}
+                                    >
+                                        <div className="relative aspect-[3/4] overflow-hidden bg-lav-1">
+                                            <img
+                                                src={garment.image_url}
+                                                alt={garment.title}
+                                                className="h-full w-full object-cover"
+                                            />
+                                            {isSelected && (
+                                                <span className="absolute right-2 top-2 grid h-6 w-6 place-items-center rounded-full bg-violet text-xs font-bold text-white">
+                                                    ✓
+                                                </span>
+                                            )}
+                                        </div>
+                                        <div className="p-2">
+                                            <p className="truncate text-sm font-semibold text-ink">
+                                                {garment.title}
+                                            </p>
+                                            <p className="text-[11px] capitalize text-muted">
+                                                {garment.category}
+                                            </p>
+                                        </div>
+                                    </button>
+                                );
+                            })}
+                        </div>
 
-                    <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
-                        {garments.map((garment) => {
-                            const selected = form.garment_ids.includes(garment.id);
+                        {filtered.length === 0 && (
+                            <Card className="p-6 text-center text-sm text-muted">
+                                Nothing in this category yet. Seed the catalog with{' '}
+                                <code className="rounded bg-cream-2 px-1">php artisan db:seed</code>.
+                            </Card>
+                        )}
 
-                            return (
-                                <button
-                                    type="button"
-                                    key={garment.id}
-                                    onClick={() => toggleGarment(garment.id)}
-                                    className={`rounded-lg border p-2 text-left transition ${
-                                        selected ? 'border-gray-900 ring-2 ring-gray-900' : 'border-gray-200'
-                                    }`}
+                        <div className="sticky bottom-20 z-20 sm:bottom-4">
+                            <Card className="flex items-center justify-between gap-3 p-3">
+                                <div className="min-w-0">
+                                    <p className="text-xs font-semibold uppercase tracking-wide text-muted">
+                                        {selected.length} selected
+                                    </p>
+                                    <p className="truncate text-sm text-ink">
+                                        {selected.map((garment) => garment.title).join(' · ') ||
+                                            'Pick at least one piece'}
+                                    </p>
+                                </div>
+                                <Button
+                                    onClick={() => setStep(3)}
+                                    disabled={form.garment_ids.length === 0}
                                 >
-                                    <img
-                                        src={garment.image_url}
-                                        alt={garment.title}
-                                        className="mb-2 h-32 w-full rounded object-cover"
-                                    />
-                                    <div className="text-sm font-medium text-gray-900">{garment.title}</div>
-                                    <div className="text-xs capitalize text-gray-500">{garment.category}</div>
-                                </button>
-                            );
-                        })}
-                    </div>
+                                    Next →
+                                </Button>
+                            </Card>
+                        </div>
+                    </>
+                )}
 
-                    {garments.length === 0 && (
-                        <p className="mt-3 text-sm text-gray-500">
-                            No garments yet. Seed the catalog with <code>php artisan db:seed</code>.
-                        </p>
-                    )}
+                {step === 3 && (
+                    <Card className="p-5 sm:p-6">
+                        <Chip variant="violet">Step 3 · the invitation</Chip>
+                        <h2 className="mt-2 font-display text-2xl text-ink">
+                            Name the circle
+                        </h2>
 
-                    {error && <p className="mt-4 text-sm text-red-600">{error}</p>}
+                        <div className="mt-4 space-y-4">
+                            <label className="block">
+                                <span className="text-sm font-medium text-ink">Title</span>
+                                <input
+                                    className="mt-1 w-full rounded-panel border-line bg-paper text-ink focus:border-violet focus:ring-violet"
+                                    placeholder="Date night in Lagos"
+                                    value={form.title}
+                                    onChange={(event) => setForm({ ...form, title: event.target.value })}
+                                    maxLength={120}
+                                    required
+                                />
+                            </label>
 
-                    <button
-                        type="submit"
-                        disabled={busy || !photoReady}
-                        className="mt-6 rounded-md bg-gray-900 px-5 py-2 text-sm font-semibold text-white disabled:opacity-50"
-                    >
-                        {busy ? 'Creating…' : 'Create Style Group'}
-                    </button>
+                            <label className="block">
+                                <span className="text-sm font-medium text-ink">Note for the circle</span>
+                                <textarea
+                                    className="mt-1 w-full rounded-panel border-line bg-paper text-ink focus:border-violet focus:ring-violet"
+                                    placeholder="Which one says 'me'?"
+                                    value={form.description}
+                                    onChange={(event) =>
+                                        setForm({ ...form, description: event.target.value })
+                                    }
+                                    maxLength={500}
+                                    rows={2}
+                                />
+                            </label>
 
-                    {!photoReady && (
-                        <p className="mt-2 text-xs text-gray-500">Save a try-on photo first.</p>
-                    )}
-                </form>
+                            <div>
+                                <p className="text-sm font-medium text-ink">
+                                    How confident do you feel right now?
+                                </p>
+                                <div className="mt-2 flex gap-2">
+                                    {[1, 2, 3, 4, 5].map((value) => (
+                                        <button
+                                            key={value}
+                                            type="button"
+                                            onClick={() =>
+                                                setForm({ ...form, confidence_before: String(value) })
+                                            }
+                                            className={`h-10 w-10 rounded-full text-sm font-semibold transition ${
+                                                form.confidence_before === String(value)
+                                                    ? 'bg-violet text-white'
+                                                    : 'bg-cream-2 text-muted'
+                                            }`}
+                                        >
+                                            {value}
+                                        </button>
+                                    ))}
+                                </div>
+                            </div>
+
+                            <div className="rounded-panel bg-lav-1 p-3">
+                                <p className="text-xs font-semibold uppercase tracking-wide text-violet-deep">
+                                    The look
+                                </p>
+                                <div className="mt-2 flex gap-2 overflow-x-auto">
+                                    {selected.map((garment) => (
+                                        <img
+                                            key={garment.id}
+                                            src={garment.image_url}
+                                            alt={garment.title}
+                                            className="h-16 w-12 rounded-lg object-cover"
+                                        />
+                                    ))}
+                                </div>
+                            </div>
+
+                            {error && <p className="text-sm font-medium text-coral">{error}</p>}
+
+                            <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-between">
+                                <Button variant="ghost" onClick={() => setStep(2)}>
+                                    ← Back to pieces
+                                </Button>
+                                <Button type="submit" size="lg" onClick={submit} disabled={busy}>
+                                    {busy ? 'Creating…' : 'Start the circle 🎉'}
+                                </Button>
+                            </div>
+                        </div>
+                    </Card>
+                )}
             </div>
         </AuthenticatedLayout>
     );

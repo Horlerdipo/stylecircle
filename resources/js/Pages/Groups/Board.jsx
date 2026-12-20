@@ -1,4 +1,11 @@
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
+import Avatar from '@/Components/ui/Avatar';
+import Button from '@/Components/ui/Button';
+import Card from '@/Components/ui/Card';
+import Chip from '@/Components/ui/Chip';
+import Confetti from '@/Components/ui/Confetti';
+import Meter from '@/Components/ui/Meter';
+import Skeleton from '@/Components/ui/Skeleton';
 import { Head, router, usePage } from '@inertiajs/react';
 import axios from 'axios';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -34,9 +41,12 @@ export default function Board({
     const [busyExtract, setBusyExtract] = useState(null);
     const [busyComment, setBusyComment] = useState(false);
     const [error, setError] = useState(null);
+    const [celebrate, setCelebrate] = useState(false);
+    const [copied, setCopied] = useState(false);
 
     const lastSeqRef = useRef(lastSeq);
     const connectedRef = useRef(false);
+    const votedRef = useRef(false);
 
     useEffect(() => {
         lastSeqRef.current = lastSeq;
@@ -46,6 +56,21 @@ export default function Board({
         setLook(initialLook);
         setLastSeq(Number(initialSeq ?? 0));
     }, [initialLook, initialSeq]);
+
+    const upsertExtract = useCallback((update) => {
+        setExtracts((current) => {
+            const index = current.findIndex((item) => item.id === update.id);
+
+            if (index === -1) {
+                return [update, ...current].slice(0, 12);
+            }
+
+            const next = [...current];
+            next[index] = { ...next[index], ...update };
+
+            return next;
+        });
+    }, []);
 
     const applyEvent = useCallback(
         (event) => {
@@ -84,7 +109,9 @@ export default function Board({
                     break;
 
                 case 'CommentDeleted':
-                    setComments((current) => current.filter((comment) => comment.id !== payload.comment_id));
+                    setComments((current) =>
+                        current.filter((comment) => comment.id !== payload.comment_id),
+                    );
                     break;
 
                 case 'LookReady':
@@ -121,9 +148,11 @@ export default function Board({
             return undefined;
         }
 
-        const channel = window.Echo.join(`group.${group.id}`)
+        window.Echo.join(`group.${group.id}`)
             .here((users) => setOnline(users))
-            .joining((user) => setOnline((current) => [...current.filter((u) => u.id !== user.id), user]))
+            .joining((user) =>
+                setOnline((current) => [...current.filter((u) => u.id !== user.id), user]),
+            )
             .leaving((user) => setOnline((current) => current.filter((u) => u.id !== user.id)))
             .listen('.GroupEvent', applyEvent);
 
@@ -131,21 +160,6 @@ export default function Board({
             window.Echo.leave(`group.${group.id}`);
         };
     }, [group.id, applyEvent]);
-
-    const upsertExtract = useCallback((update) => {
-        setExtracts((current) => {
-            const index = current.findIndex((item) => item.id === update.id);
-
-            if (index === -1) {
-                return [update, ...current].slice(0, 12);
-            }
-
-            const next = [...current];
-            next[index] = { ...next[index], ...update };
-
-            return next;
-        });
-    }, []);
 
     useEffect(() => {
         if (!window.Echo || !userId) {
@@ -183,7 +197,6 @@ export default function Board({
         const onConnected = async () => {
             if (!connectedRef.current) {
                 connectedRef.current = true;
-
                 return;
             }
 
@@ -194,7 +207,7 @@ export default function Board({
 
                 data.data.forEach(applyEvent);
             } catch {
-                // The next reconnect or poll will repair state again.
+                // The next reconnect or poll repairs state again.
             }
         };
 
@@ -203,7 +216,6 @@ export default function Board({
         return () => connection.unbind('connected', onConnected);
     }, [group.id, applyEvent]);
 
-    // Fallback while rendering in case the socket is down.
     useEffect(() => {
         if (look?.status !== 'rendering') {
             return undefined;
@@ -215,6 +227,16 @@ export default function Board({
 
         return () => clearInterval(timer);
     }, [look?.status]);
+
+    const celebrateOnce = () => {
+        if (votedRef.current) {
+            return;
+        }
+
+        votedRef.current = true;
+        setCelebrate(true);
+        setTimeout(() => setCelebrate(false), 1200);
+    };
 
     const castVote = async (garmentId, value) => {
         setError(null);
@@ -248,9 +270,33 @@ export default function Board({
                 ...current,
                 [garmentId]: { ...data.data.tally, mine: data.data.value },
             }));
+            celebrateOnce();
         } catch (exception) {
             setTallies((current) => ({ ...current, [garmentId]: previous }));
             setError(exception.response?.data?.error?.message ?? 'Your vote could not be saved.');
+        } finally {
+            setBusyVote(null);
+        }
+    };
+
+    const retractVote = async (garmentId) => {
+        setError(null);
+        setBusyVote(garmentId);
+
+        const previous = tallies[garmentId] ?? { ...emptyTally };
+
+        try {
+            const { data } = await axios.delete(
+                `/api/v1/groups/${group.id}/garments/${garmentId}/vote`,
+            );
+
+            setTallies((current) => ({
+                ...current,
+                [garmentId]: { ...data.data.tally, mine: null },
+            }));
+        } catch (exception) {
+            setTallies((current) => ({ ...current, [garmentId]: previous }));
+            setError(exception.response?.data?.error?.message ?? 'Your vote could not be removed.');
         } finally {
             setBusyVote(null);
         }
@@ -294,29 +340,6 @@ export default function Board({
         }
     };
 
-    const retractVote = async (garmentId) => {
-        setError(null);
-        setBusyVote(garmentId);
-
-        const previous = tallies[garmentId] ?? { ...emptyTally };
-
-        try {
-            const { data } = await axios.delete(
-                `/api/v1/groups/${group.id}/garments/${garmentId}/vote`,
-            );
-
-            setTallies((current) => ({
-                ...current,
-                [garmentId]: { ...data.data.tally, mine: null },
-            }));
-        } catch (exception) {
-            setTallies((current) => ({ ...current, [garmentId]: previous }));
-            setError(exception.response?.data?.error?.message ?? 'Your vote could not be removed.');
-        } finally {
-            setBusyVote(null);
-        }
-    };
-
     const postComment = async (event) => {
         event.preventDefault();
         setError(null);
@@ -349,8 +372,6 @@ export default function Board({
         garments.find((garment) => garment.id === comment.garment_id)?.title ??
         null;
 
-    const [copied, setCopied] = useState(false);
-
     const copyInvite = async () => {
         try {
             await navigator.clipboard.writeText(group.invite_url);
@@ -361,237 +382,326 @@ export default function Board({
         }
     };
 
+    const overall = Object.values(tallies).reduce(
+        (total, tally) => ({
+            yes: total.yes + (tally.yes ?? 0),
+            no: total.no + (tally.no ?? 0),
+        }),
+        { yes: 0, no: 0 },
+    );
+
     return (
         <AuthenticatedLayout
             header={
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h2 className="text-xl font-semibold leading-tight text-gray-800">{group.title}</h2>
-                    <button
-                        type="button"
-                        onClick={copyInvite}
-                        className="rounded-md border border-gray-300 px-3 py-1 text-sm font-medium text-gray-700"
-                    >
-                        {copied ? 'Link copied' : 'Copy invite link'}
-                    </button>
+                <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                        <p className="text-xs font-semibold uppercase tracking-[0.2em] text-muted-2">
+                            Style circle
+                        </p>
+                        <h1 className="truncate font-display text-2xl leading-tight text-ink sm:text-3xl">
+                            {group.title}
+                        </h1>
+                        {group.description && (
+                            <p className="mt-1 line-clamp-2 text-sm text-muted">{group.description}</p>
+                        )}
+                    </div>
+
+                    <Button variant="ghost" size="sm" onClick={copyInvite} className="shrink-0">
+                        {copied ? 'Copied ✓' : 'Invite'}
+                    </Button>
                 </div>
             }
         >
             <Head title={group.title} />
 
-            <div className="mx-auto grid max-w-6xl gap-6 py-8 sm:px-6 lg:grid-cols-3 lg:px-8">
-                <section className="lg:col-span-2">
-                    <div className="overflow-hidden rounded-lg bg-white shadow-sm">
-                        {look?.image_url ? (
-                            <img src={look.image_url} alt="AI-generated try-on" className="w-full object-cover" />
-                        ) : (
-                            <div className="flex aspect-[3/4] flex-col items-center justify-center bg-gradient-to-b from-gray-100 to-gray-200">
-                                <p className="text-sm font-medium text-gray-600">
-                                    {look?.status === 'failed' ? 'This render failed.' : 'Rendering your look…'}
-                                </p>
-                                {look?.status === 'rendering' && (
-                                    <p className="mt-1 text-xs text-gray-500">This usually takes a few seconds.</p>
+            <div className="relative space-y-4 lg:grid lg:grid-cols-[1.15fr_0.85fr] lg:items-start lg:gap-6 lg:space-y-0">
+                {celebrate && <Confetti />}
+
+                <div className="space-y-4">
+                    <Card className="flex items-center justify-between gap-3 bg-lav-1 p-3">
+                        <div className="min-w-0">
+                            <p className="text-[11px] font-semibold uppercase tracking-wide text-violet-deep">
+                                Invite friends
+                            </p>
+                            <p className="truncate text-sm font-medium text-ink">{group.invite_url}</p>
+                        </div>
+                        <Button size="sm" onClick={copyInvite}>
+                            {copied ? 'Copied ✓' : 'Copy link'}
+                        </Button>
+                    </Card>
+
+                    <Card className="overflow-hidden">
+                        <div className="relative h-[360px] w-full bg-lav-1 sm:h-[460px] lg:h-[520px]">
+                            {look?.image_url ? (
+                                <img
+                                    src={look.image_url}
+                                    alt="AI-generated try-on"
+                                    className="h-full w-full object-cover"
+                                />
+                            ) : (
+                                <div className="flex h-full flex-col items-center justify-center gap-3 p-8 text-center">
+                                    <Skeleton className="h-16 w-16 rounded-full" />
+                                    <p className="text-sm font-semibold text-ink">
+                                        {look?.status === 'failed'
+                                            ? 'This render didn’t make it'
+                                            : 'Styling your look…'}
+                                    </p>
+                                    <p className="max-w-[16rem] text-xs text-muted">
+                                        {look?.status === 'failed'
+                                            ? 'Try the circle again with a cleaner garment shot.'
+                                            : 'A few seconds and it’s ready for the group chat.'}
+                                    </p>
+                                </div>
+                            )}
+
+                            <div className="absolute left-3 top-3 flex flex-wrap gap-1">
+                                <Chip variant="solid">AI try-on</Chip>
+                                {look?.status === 'rendering' && <Chip variant="violet">Styling…</Chip>}
+                                {look?.status === 'failed' && <Chip variant="coral">Failed</Chip>}
+                            </div>
+
+                            <div className="absolute bottom-3 right-3 flex -space-x-2">
+                                {members.slice(0, 4).map((member) => (
+                                    <Avatar
+                                        key={member.id}
+                                        name={member.name}
+                                        size="sm"
+                                        className="border-2 border-paper"
+                                    />
+                                ))}
+                                {members.length > 4 && (
+                                    <span className="grid h-7 w-7 place-items-center rounded-full border-2 border-paper bg-ink text-[9px] font-bold text-white">
+                                        +{members.length - 4}
+                                    </span>
                                 )}
                             </div>
-                        )}
-                        <div className="flex items-center justify-between border-t border-gray-100 px-4 py-2 text-xs text-gray-500">
-                            <span>AI-generated try-on</span>
-                            <span>{look ? `Look v${look.version}` : 'No look yet'}</span>
                         </div>
-                    </div>
+
+                        <div className="space-y-3 p-4">
+                            <div className="flex items-center justify-between text-xs text-muted">
+                                <span>{look ? `Look v${look.version}` : 'No look yet'}</span>
+                                <span>
+                                    {online.length > 0
+                                        ? `${online.length} online now`
+                                        : `${members.length} in the circle`}
+                                </span>
+                            </div>
+                            <Meter yes={overall.yes} no={overall.no} />
+                        </div>
+                    </Card>
 
                     {error && (
-                        <div className="mt-4 rounded-md bg-red-50 p-3 text-sm text-red-700">{error}</div>
+                        <Card className="border-coral/30 bg-coral/5 p-3 text-sm font-medium text-coral">
+                            {error}
+                        </Card>
                     )}
 
-                    <div className="mt-6 grid grid-cols-2 gap-4">
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                         {garments.map((garment) => {
                             const tally = tallies[garment.id] ?? emptyTally;
                             const busy = busyVote === garment.id;
 
                             return (
-                                <article key={garment.id} className="rounded-lg bg-white p-3 shadow-sm">
-                                    <img
-                                        src={garment.image_url}
-                                        alt={garment.title}
-                                        className="h-40 w-full rounded object-cover"
-                                    />
-                                    <h3 className="mt-2 text-sm font-semibold text-gray-900">{garment.title}</h3>
-                                    <p className="text-xs capitalize text-gray-500">
-                                        {garment.category} · {garment.vto_supported ? 'try-on ready' : 'not tryable'}
-                                    </p>
+                                <Card key={garment.id} className="overflow-hidden">
+                                    <div className="relative aspect-[4/5] bg-lav-1">
+                                        <img
+                                            src={garment.image_url}
+                                            alt={garment.title}
+                                            className="h-full w-full object-cover"
+                                        />
+                                        <span className="absolute left-2 top-2 sticker bg-paper/90 text-ink">
+                                            {garment.category}
+                                        </span>
+                                    </div>
 
-                                    <div className="mt-3 flex items-center gap-2">
-                                        <button
-                                            type="button"
-                                            disabled={busy}
-                                            onClick={() => castVote(garment.id, 1)}
-                                            className={`rounded-md px-3 py-1 text-sm font-semibold disabled:opacity-50 ${
-                                                tally.mine === 1
-                                                    ? 'bg-green-600 text-white'
-                                                    : 'bg-green-50 text-green-700'
-                                            }`}
-                                        >
-                                            Yes {tally.yes}
-                                        </button>
-                                        <button
-                                            type="button"
-                                            disabled={busy}
-                                            onClick={() => castVote(garment.id, -1)}
-                                            className={`rounded-md px-3 py-1 text-sm font-semibold disabled:opacity-50 ${
-                                                tally.mine === -1
-                                                    ? 'bg-red-600 text-white'
-                                                    : 'bg-red-50 text-red-700'
-                                            }`}
-                                        >
-                                            No {tally.no}
-                                        </button>
-                                        {tally.mine !== null && (
+                                    <div className="p-3">
+                                        <h3 className="truncate text-sm font-semibold text-ink">
+                                            {garment.title}
+                                        </h3>
+
+                                        <div className="mt-2 flex gap-2">
                                             <button
                                                 type="button"
                                                 disabled={busy}
-                                                onClick={() => retractVote(garment.id)}
-                                                className="text-xs text-gray-500 underline"
+                                                onClick={() => castVote(garment.id, 1)}
+                                                className={`flex-1 rounded-pill px-3 py-2 text-xs font-bold transition disabled:opacity-50 ${
+                                                    tally.mine === 1
+                                                        ? 'bg-violet text-white'
+                                                        : 'bg-lav-1 text-violet-deep'
+                                                }`}
                                             >
-                                                Retract
+                                                Yes {tally.yes}
                                             </button>
-                                        )}
-                                    </div>
+                                            <button
+                                                type="button"
+                                                disabled={busy}
+                                                onClick={() => castVote(garment.id, -1)}
+                                                className={`flex-1 rounded-pill px-3 py-2 text-xs font-bold transition disabled:opacity-50 ${
+                                                    tally.mine === -1
+                                                        ? 'bg-coral text-white'
+                                                        : 'bg-coral/10 text-coral'
+                                                }`}
+                                            >
+                                                No {tally.no}
+                                            </button>
+                                        </div>
 
-                                    {garment.vto_supported && (
-                                        <button
-                                            type="button"
-                                            disabled={busyExtract === garment.id}
-                                            onClick={() => extractGarment(garment)}
-                                            className="mt-2 w-full rounded-md border border-gray-300 px-3 py-1 text-xs font-semibold text-gray-700 disabled:opacity-50"
-                                        >
-                                            {busyExtract === garment.id ? 'Starting…' : 'Try on me'}
-                                        </button>
-                                    )}
-                                </article>
+                                        <div className="mt-2 flex items-center justify-between">
+                                            {tally.mine !== null ? (
+                                                <button
+                                                    type="button"
+                                                    disabled={busy}
+                                                    onClick={() => retractVote(garment.id)}
+                                                    className="text-[11px] font-medium text-muted underline"
+                                                >
+                                                    Retract vote
+                                                </button>
+                                            ) : (
+                                                <span className="text-[11px] text-muted-2">
+                                                    Your call
+                                                </span>
+                                            )}
+
+                                            {garment.vto_supported && (
+                                                <button
+                                                    type="button"
+                                                    disabled={busyExtract === garment.id}
+                                                    onClick={() => extractGarment(garment)}
+                                                    className="text-[11px] font-semibold text-violet disabled:opacity-50"
+                                                >
+                                                    {busyExtract === garment.id
+                                                        ? 'Starting…'
+                                                        : 'Try on me →'}
+                                                </button>
+                                            )}
+                                        </div>
+                                    </div>
+                                </Card>
                             );
                         })}
                     </div>
-                </section>
+                </div>
 
-                <aside className="space-y-6">
-                    <div className="rounded-lg bg-white p-4 shadow-sm">
-                        <h3 className="text-sm font-semibold text-gray-900">
-                            {members.length} in this circle
-                            {online.length > 0 && (
-                                <span className="ml-2 text-xs font-normal text-green-600">
-                                    {online.length} online
-                                </span>
-                            )}
-                        </h3>
+                <aside className="space-y-4">
+                    <Card className="p-4">
+                        <div className="flex items-center justify-between">
+                            <h2 className="font-display text-xl text-ink">Your try-ons</h2>
+                            <Chip variant="cream">{extracts.length}</Chip>
+                        </div>
+
+                        {extracts.length === 0 ? (
+                            <p className="mt-2 text-sm text-muted">
+                                Tap “Try on me” to see a piece on your own photo.
+                            </p>
+                        ) : (
+                            <div className="mt-3 flex gap-3 overflow-x-auto pb-1">
+                                {extracts.map((extract) => (
+                                    <div key={extract.id} className="w-28 shrink-0">
+                                        <div className="relative aspect-[3/4] overflow-hidden rounded-panel bg-lav-1">
+                                            {extract.image_url ? (
+                                                <img
+                                                    src={extract.image_url}
+                                                    alt="AI-generated try-on"
+                                                    className="h-full w-full object-cover"
+                                                />
+                                            ) : (
+                                                <div className="grid h-full place-items-center px-2 text-center text-[10px] text-muted">
+                                                    {extract.status === 'failed' ? 'Failed' : 'Styling…'}
+                                                </div>
+                                            )}
+                                            {extract.image_url && (
+                                                <span className="absolute left-1 top-1 sticker bg-paper/90 text-[8px] text-ink">
+                                                    AI
+                                                </span>
+                                            )}
+                                        </div>
+                                        <p className="mt-1 truncate text-[11px] font-medium text-ink">
+                                            {extract.garment_title ?? 'Garment'}
+                                        </p>
+                                        {extract.status === 'succeeded' && !extract.is_shared && (
+                                            <button
+                                                type="button"
+                                                onClick={() => shareExtract(extract.id)}
+                                                className="text-[10px] font-semibold text-violet underline"
+                                            >
+                                                Share
+                                            </button>
+                                        )}
+                                        {extract.is_shared && (
+                                            <p className="text-[10px] font-semibold text-emerald-700">
+                                                Shared ✓
+                                            </p>
+                                        )}
+                                    </div>
+                                ))}
+                            </div>
+                        )}
+                    </Card>
+
+                    <Card className="p-4">
+                        <div className="flex items-center justify-between">
+                            <h2 className="font-display text-xl text-ink">The circle</h2>
+                            <Chip variant="green">{online.length} online</Chip>
+                        </div>
+
                         <ul className="mt-3 space-y-2">
                             {members.map((member) => (
-                                <li key={member.id} className="flex items-center justify-between text-sm">
-                                    <span className="text-gray-800">
+                                <li key={member.id} className="flex items-center gap-2">
+                                    <Avatar
+                                        name={member.name}
+                                        size="sm"
+                                        ring={online.some((user) => user.id === member.id)}
+                                    />
+                                    <span className="min-w-0 flex-1 truncate text-sm text-ink">
                                         {member.name}
-                                        {online.some((user) => user.id === member.id) && (
-                                            <span className="ml-1 inline-block h-2 w-2 rounded-full bg-green-500" />
-                                        )}
                                     </span>
-                                    {member.role === 'owner' && (
-                                        <span className="text-xs uppercase tracking-wide text-gray-400">host</span>
-                                    )}
+                                    {member.role === 'owner' && <Chip variant="gold">Host</Chip>}
                                 </li>
                             ))}
                         </ul>
-                    </div>
+                    </Card>
 
-                    <div className="rounded-lg bg-white p-4 shadow-sm">
-                        <h3 className="text-sm font-semibold text-gray-900">Your try-ons</h3>
+                    <Card className="p-4">
+                        <h2 className="font-display text-xl text-ink">Group chat</h2>
 
-                        {extracts.length === 0 ? (
-                            <p className="mt-2 text-sm text-gray-500">
-                                Tap “Try on me” on a garment to see it on your own photo.
-                            </p>
-                        ) : (
-                            <ul className="mt-3 space-y-3">
-                                {extracts.map((extract) => (
-                                    <li key={extract.id} className="flex gap-3">
-                                        {extract.image_url ? (
-                                            <img
-                                                src={extract.image_url}
-                                                alt="AI-generated try-on"
-                                                className="h-24 w-20 rounded object-cover"
-                                            />
-                                        ) : (
-                                            <div className="flex h-24 w-20 items-center justify-center rounded bg-gray-100 px-1 text-center text-[10px] text-gray-500">
-                                                {extract.status === 'failed' ? 'Failed' : 'Rendering…'}
-                                            </div>
-                                        )}
-
-                                        <div className="min-w-0 flex-1">
-                                            <p className="truncate text-sm font-medium text-gray-800">
-                                                {extract.garment_title ?? 'Garment'}
-                                            </p>
-
-                                            {extract.image_url ? (
-                                                <p className="text-[10px] uppercase tracking-wide text-gray-400">
-                                                    AI-generated try-on
-                                                </p>
-                                            ) : (
-                                                <p className="text-xs text-gray-500">{extract.status}</p>
-                                            )}
-
-                                            {extract.status === 'succeeded' && !extract.is_shared && (
-                                                <button
-                                                    type="button"
-                                                    onClick={() => shareExtract(extract.id)}
-                                                    className="mt-1 text-xs text-gray-600 underline"
-                                                >
-                                                    Share to circle
-                                                </button>
-                                            )}
-
-                                            {extract.is_shared && (
-                                                <p className="mt-1 text-xs text-green-700">Shared</p>
-                                            )}
-                                        </div>
-                                    </li>
-                                ))}
-                            </ul>
-                        )}
-                    </div>
-
-                    <div className="rounded-lg bg-white p-4 shadow-sm">
-                        <h3 className="text-sm font-semibold text-gray-900">Comments</h3>
-
-                        <ul className="mt-3 max-h-72 space-y-3 overflow-y-auto">
+                        <ul className="mt-3 max-h-64 space-y-3 overflow-y-auto pr-1">
                             {comments.map((comment) => (
-                                <li key={comment.id} className="text-sm">
-                                    <div className="flex items-center justify-between">
-                                        <span className="font-medium text-gray-800">{comment.user?.name}</span>
+                                <li key={comment.id}>
+                                    <div className="flex items-center justify-between gap-2">
+                                        <span className="text-sm font-semibold text-ink">
+                                            {comment.user?.name}
+                                        </span>
                                         {(comment.user?.id === userId || canManage) && (
                                             <button
                                                 type="button"
                                                 onClick={() => deleteComment(comment.id)}
-                                                className="text-xs text-gray-400 hover:text-red-600"
+                                                className="text-[10px] uppercase tracking-wide text-muted-2 hover:text-coral"
                                             >
                                                 delete
                                             </button>
                                         )}
                                     </div>
-                                    <p className="text-gray-600">{comment.body}</p>
+                                    <p className="text-sm text-muted">{comment.body}</p>
                                     {comment.garment_id && (
-                                        <p className="mt-0.5 text-xs text-gray-400">
+                                        <p className="text-[10px] font-medium uppercase tracking-wide text-violet">
                                             on {garmentName(comment) ?? 'a garment'}
                                         </p>
                                     )}
                                 </li>
                             ))}
+
                             {comments.length === 0 && (
-                                <li className="text-sm text-gray-500">No comments yet.</li>
+                                <li className="text-sm text-muted">
+                                    No comments yet. Start the group chat.
+                                </li>
                             )}
                         </ul>
 
-                        <form onSubmit={postComment} className="mt-4 space-y-2">
+                        <form onSubmit={postComment} className="mt-3 space-y-2 border-t border-line/70 pt-3">
                             <select
                                 value={commentGarment}
                                 onChange={(event) => setCommentGarment(event.target.value)}
-                                className="w-full rounded-md border-gray-300 text-sm"
+                                className="w-full rounded-panel border-line bg-paper text-xs text-ink focus:border-violet focus:ring-violet"
                             >
                                 <option value="">Whole look</option>
                                 {garments.map((garment) => (
@@ -600,37 +710,39 @@ export default function Board({
                                     </option>
                                 ))}
                             </select>
+
                             {commentGarment && (
-                                <p className="text-xs text-gray-500">
+                                <p className="text-[11px] text-muted">
                                     Commenting on{' '}
                                     {garments.find((garment) => garment.id === commentGarment)?.title ??
                                         'this garment'}
                                 </p>
                             )}
+
                             <textarea
                                 value={commentBody}
                                 onChange={(event) => setCommentBody(event.target.value)}
                                 maxLength={500}
                                 rows={2}
                                 placeholder="Say something kind…"
-                                className="w-full rounded-md border-gray-300 text-sm"
+                                className="w-full rounded-panel border-line bg-paper text-sm text-ink focus:border-violet focus:ring-violet"
                                 required
                             />
-                            <button
+
+                            <Button
                                 type="submit"
+                                size="sm"
+                                className="w-full"
                                 disabled={busyComment || commentBody.trim() === ''}
-                                className="w-full rounded-md bg-gray-900 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
                             >
                                 {busyComment ? 'Posting…' : 'Post comment'}
-                            </button>
+                            </Button>
                         </form>
-                    </div>
+                    </Card>
 
-                    <div className="rounded-lg bg-white p-4 text-xs text-gray-500 shadow-sm">
-                        <p>Group closes {new Date(group.expires_at).toLocaleDateString()}.</p>
-                        <p className="mt-1">Invite code: {group.invite_code}</p>
-                        <p className="mt-1">Live updates on · last event #{lastSeq}</p>
-                    </div>
+                    <p className="px-1 text-center text-[10px] uppercase tracking-wide text-muted-2">
+                        Group closes {new Date(group.expires_at).toLocaleDateString()} · last event #{lastSeq}
+                    </p>
                 </aside>
             </div>
         </AuthenticatedLayout>

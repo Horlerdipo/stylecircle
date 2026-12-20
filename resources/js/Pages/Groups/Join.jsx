@@ -1,3 +1,6 @@
+import Button from '@/Components/ui/Button';
+import Chip from '@/Components/ui/Chip';
+import Confetti from '@/Components/ui/Confetti';
 import GuestLayout from '@/Layouts/GuestLayout';
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import axios from 'axios';
@@ -9,6 +12,7 @@ export default function Join({ group, inviteCode, membership }) {
     const [status, setStatus] = useState(membership);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState(null);
+    const [celebrate, setCelebrate] = useState(false);
 
     const join = async () => {
         setError(null);
@@ -19,7 +23,6 @@ export default function Join({ group, inviteCode, membership }) {
                 if (!name.trim()) {
                     setError('Tell your friends your name first.');
                     setBusy(false);
-
                     return;
                 }
 
@@ -29,7 +32,10 @@ export default function Join({ group, inviteCode, membership }) {
             const { data } = await axios.post('/api/v1/groups/join', { invite_code: inviteCode });
 
             if (data.data.status === 'active') {
-                router.visit(route('groups.board', { group: data.data.group.id }));
+                setCelebrate(true);
+                setTimeout(() => {
+                    router.visit(route('groups.board', { group: data.data.group.id }));
+                }, 700);
             } else {
                 setStatus('pending');
             }
@@ -45,8 +51,12 @@ export default function Join({ group, inviteCode, membership }) {
             <GuestLayout>
                 <Head title="Invite not found" />
                 <div className="text-center">
-                    <h1 className="text-xl font-semibold text-gray-900">This invite link is not valid</h1>
-                    <p className="mt-2 text-sm text-gray-600">Ask your friend for a fresh link.</p>
+                    <p className="text-3xl">🫥</p>
+                    <h1 className="mt-2 font-display text-2xl text-ink">This invite isn’t here</h1>
+                    <p className="mt-2 text-sm text-muted">Ask your friend for a fresh link.</p>
+                    <Link href="/" className="mt-5 inline-block">
+                        <Button variant="ghost">Back home</Button>
+                    </Link>
                 </div>
             </GuestLayout>
         );
@@ -56,29 +66,44 @@ export default function Join({ group, inviteCode, membership }) {
         <GuestLayout>
             <Head title={`Join ${group.title}`} />
 
-            <div className="text-center">
-                <p className="text-sm uppercase tracking-wide text-gray-500">You are invited to</p>
-                <h1 className="mt-1 text-2xl font-semibold text-gray-900">{group.title}</h1>
-                {group.description && <p className="mt-2 text-gray-600">{group.description}</p>}
-                <p className="mt-3 text-sm text-gray-500">
-                    {group.member_count} {group.member_count === 1 ? 'person' : 'people'} in the circle
-                    {group.owner_name ? ` · hosted by ${group.owner_name}` : ''}
+            <div className="relative overflow-hidden text-center">
+                {celebrate && <Confetti />}
+
+                <p className="text-xs font-semibold uppercase tracking-[0.2em] text-muted-2">
+                    You’re invited
                 </p>
+                <h1 className="mt-2 font-display text-3xl leading-tight text-ink">
+                    {group.title}
+                </h1>
+                {group.description && (
+                    <p className="mt-2 text-sm text-muted">{group.description}</p>
+                )}
+
+                <div className="mt-4 flex items-center justify-center gap-2">
+                    <Chip variant="violet">
+                        {group.member_count} {group.member_count === 1 ? 'member' : 'members'}
+                    </Chip>
+                    {group.owner_name && <Chip variant="cream">Host {group.owner_name}</Chip>}
+                </div>
             </div>
 
             {status === 'pending' && (
-                <div className="mt-6 rounded-md bg-amber-50 p-4 text-sm text-amber-800">
-                    Your request is waiting for the host to approve it.
+                <div className="mt-6 rounded-panel border border-gold/40 bg-gold/15 p-4 text-center">
+                    <p className="text-sm font-semibold text-[#6d5300]">Waiting for the host</p>
+                    <p className="mt-1 text-xs text-[#6d5300]/80">
+                        Your request is in. You’ll get in as soon as they approve.
+                    </p>
                 </div>
             )}
 
             {status !== 'pending' && (
-                <div className="mt-6 space-y-4">
+                <div className="mt-6 space-y-3">
                     {!auth?.user && (
-                        <label className="block text-sm">
-                            <span className="text-gray-700">Your name</span>
+                        <label className="block text-left">
+                            <span className="text-sm font-medium text-ink">Your name</span>
                             <input
-                                className="mt-1 w-full rounded-md border-gray-300"
+                                className="mt-1 w-full rounded-panel border-line bg-paper text-ink focus:border-violet focus:ring-violet"
+                                placeholder="Ada"
                                 value={name}
                                 onChange={(event) => setName(event.target.value)}
                                 maxLength={60}
@@ -86,21 +111,20 @@ export default function Join({ group, inviteCode, membership }) {
                         </label>
                     )}
 
-                    {error && <p className="text-sm text-red-600">{error}</p>}
+                    {error && <p className="text-sm font-medium text-coral">{error}</p>}
 
-                    <button
-                        type="button"
-                        onClick={join}
-                        disabled={busy}
-                        className="w-full rounded-md bg-gray-900 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
-                    >
+                    <Button size="lg" className="w-full" onClick={join} disabled={busy}>
                         {busy ? 'Joining…' : 'Join the circle'}
-                    </button>
+                    </Button>
+
+                    <p className="text-center text-xs text-muted-2">
+                        No account needed. Vote, comment, and keep the receipts.
+                    </p>
 
                     {!auth?.user && (
-                        <p className="text-center text-xs text-gray-500">
+                        <p className="text-center text-xs text-muted">
                             Already have an account?{' '}
-                            <Link href={route('login')} className="underline">
+                            <Link href={route('login')} className="font-semibold text-violet underline">
                                 Log in
                             </Link>
                         </p>

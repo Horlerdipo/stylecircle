@@ -1,3 +1,46 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+@layer base {
+    html {
+        -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+        @apply bg-cream font-sans text-ink antialiased;
+    }
+
+    ::selection {
+        @apply bg-lav-2 text-ink;
+    }
+
+    :focus-visible {
+        @apply outline-none ring-2 ring-violet ring-offset-2 ring-offset-cream;
+    }
+}
+
+@layer components {
+    .sticker {
+        @apply inline-flex items-center gap-1 rounded-pill px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide;
+    }
+
+    .shimmer {
+        @apply animate-shimmer bg-[linear-gradient(90deg,#f1edfd_0%,#ffffff_50%,#f1edfd_100%)] bg-[length:200%_100%];
+    }
+
+    .display-hero {
+        @apply font-display text-4xl font-semibold leading-[1.05] tracking-tight text-ink sm:text-5xl lg:text-6xl;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.001ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.001ms !important;
+        scroll-behavior: auto !important;
+    }
+}

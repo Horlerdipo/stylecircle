@@ -25,6 +25,13 @@ export default function Login({ status, canResetPassword }) {
         <GuestLayout>
             <Head title="Log in" />
 
+            <div className="mb-6">
+                <p className="text-xs font-semibold uppercase tracking-[0.2em] text-muted-2">
+                    Welcome back
+                </p>
+                <h1 className="mt-1 font-display text-2xl text-ink">Your circle is waiting</h1>
+            </div>
+
             {status && (
                 <div className="mb-4 text-sm font-medium text-green-600">
                     {status}

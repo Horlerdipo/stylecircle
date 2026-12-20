@@ -1,100 +1,135 @@
+import Button from '@/Components/ui/Button';
+import Card from '@/Components/ui/Card';
+import Chip from '@/Components/ui/Chip';
+import EmptyState from '@/Components/ui/EmptyState';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { Head, Link } from '@inertiajs/react';
+
+function CircleCard({ group }) {
+    return (
+        <Link
+            href={route('groups.board', { group: group.id })}
+            className="group block overflow-hidden rounded-card border border-line/70 bg-paper shadow-card transition hover:-translate-y-0.5 hover:shadow-float"
+        >
+            <div className="relative aspect-[4/5] overflow-hidden bg-lav-1">
+                {group.image_url ? (
+                    <img
+                        src={group.image_url}
+                        alt={`${group.title} look`}
+                        className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.02]"
+                    />
+                ) : (
+                    <div className="flex h-full flex-col items-center justify-center gap-2 bg-gradient-to-b from-lav-1 to-cream-2 p-6 text-center">
+                        <span className="text-2xl">✨</span>
+                        <p className="text-sm font-medium text-muted">
+                            {group.look_status === 'failed' ? 'Render failed' : 'Styling your look…'}
+                        </p>
+                    </div>
+                )}
+
+                <div className="absolute left-3 top-3 flex flex-wrap gap-1">
+                    <Chip variant="solid">Look</Chip>
+                    {group.look_status === 'ready' && <Chip variant="green">Ready</Chip>}
+                </div>
+            </div>
+
+            <div className="p-4">
+                <h3 className="font-display text-xl leading-tight text-ink">{group.title}</h3>
+                <div className="mt-1 flex items-center justify-between text-xs text-muted">
+                    <span>
+                        {group.member_count} {group.member_count === 1 ? 'member' : 'members'}
+                    </span>
+                    <span className="font-semibold text-violet">Open board →</span>
+                </div>
+            </div>
+        </Link>
+    );
+}
 
 export default function Dashboard({ groups = [], hasPhoto = false }) {
     return (
         <AuthenticatedLayout
             header={
-                <h2 className="text-xl font-semibold leading-tight text-gray-800">
-                    Your circles
-                </h2>
+                <div className="flex items-end justify-between gap-3">
+                    <div>
+                        <p className="text-xs font-semibold uppercase tracking-[0.2em] text-muted-2">
+                            Your space
+                        </p>
+                        <h1 className="font-display text-3xl leading-tight text-ink sm:text-4xl">
+                            Style circles
+                        </h1>
+                    </div>
+
+                    <Link href={route('groups.create')} className="hidden sm:block">
+                        <Button>
+                            <span aria-hidden="true">+</span> New circle
+                        </Button>
+                    </Link>
+                </div>
             }
         >
-            <Head title="Dashboard" />
+            <Head title="Your circles" />
 
-            <div className="py-8">
-                <div className="mx-auto max-w-7xl space-y-8 sm:px-6 lg:px-8">
-                    <section className="overflow-hidden rounded-lg bg-white shadow-sm">
-                        <div className="flex flex-col gap-4 p-6 sm:flex-row sm:items-center sm:justify-between">
-                            <div>
-                                <h3 className="text-lg font-semibold text-gray-900">
-                                    Validate your fit before you buy
-                                </h3>
-                                <p className="mt-1 max-w-xl text-sm text-gray-600">
-                                    Try on garments, share the look with friends, and let their votes
-                                    decide what makes the cut.
+            <div className="space-y-6">
+                <Card className="relative overflow-hidden bg-gradient-to-br from-lav-1 via-paper to-cream-2 p-5 sm:p-6">
+                    <div className="pointer-events-none absolute -right-10 -top-10 h-40 w-40 rounded-full bg-lav-2 blur-2xl" />
+
+                    <div className="relative flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                        <div className="max-w-xl">
+                            <Chip variant="violet">Social try-on</Chip>
+                            <h2 className="mt-2 font-display text-2xl leading-tight text-ink sm:text-3xl">
+                                Stop guessing. Ask the circle.
+                            </h2>
+                            <p className="mt-1 text-sm text-muted">
+                                Try on a piece, invite friends, and buy only what gets the yes.
+                            </p>
+                            {!hasPhoto && (
+                                <p className="mt-2 text-xs font-medium text-violet-deep">
+                                    First step: add your try-on photo when you create a circle.
                                 </p>
-                                {!hasPhoto && (
-                                    <p className="mt-2 text-sm text-amber-700">
-                                        Add a try-on photo when you create your first circle.
-                                    </p>
-                                )}
-                            </div>
+                            )}
+                        </div>
 
-                            <Link
-                                href={route('groups.create')}
-                                className="inline-flex shrink-0 items-center rounded-md bg-gray-900 px-5 py-2.5 text-sm font-semibold text-white"
-                            >
-                                Create a Style Group
+                        <Link href={route('groups.create')} className="sm:hidden">
+                            <Button className="w-full">
+                                <span aria-hidden="true">+</span> Start a circle
+                            </Button>
+                        </Link>
+
+                        <Link href={route('groups.create')} className="hidden shrink-0 sm:block">
+                            <Button size="lg">Start a circle →</Button>
+                        </Link>
+                    </div>
+                </Card>
+
+                {groups.length === 0 ? (
+                    <EmptyState
+                        title="Your first circle is one photo away"
+                        body="Pick a piece you're eyeing, see it on you, then let your friends weigh in."
+                        action={
+                            <Link href={route('groups.create')}>
+                                <Button>Create a style circle</Button>
                             </Link>
+                        }
+                    />
+                ) : (
+                    <section>
+                        <div className="mb-3 flex items-center justify-between">
+                            <h2 className="text-sm font-semibold uppercase tracking-wide text-muted">
+                                Recent
+                            </h2>
+                            <span className="text-xs text-muted-2">
+                                {groups.length} {groups.length === 1 ? 'circle' : 'circles'}
+                            </span>
+                        </div>
+
+                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                            {groups.map((group) => (
+                                <CircleCard key={group.id} group={group} />
+                            ))}
                         </div>
                     </section>
-
-                    {groups.length === 0 ? (
-                        <section className="rounded-lg border border-dashed border-gray-300 bg-white p-10 text-center">
-                            <h3 className="text-base font-semibold text-gray-900">No circles yet</h3>
-                            <p className="mt-1 text-sm text-gray-600">
-                                Start one with a garment you're considering and invite a friend.
-                            </p>
-                            <Link
-                                href={route('groups.create')}
-                                className="mt-4 inline-flex rounded-md bg-gray-900 px-4 py-2 text-sm font-semibold text-white"
-                            >
-                                Start your first circle
-                            </Link>
-                        </section>
-                    ) : (
-                        <section>
-                            <h3 className="text-sm font-semibold uppercase tracking-wide text-gray-500">
-                                Recent
-                            </h3>
-
-                            <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                                {groups.map((group) => (
-                                    <Link
-                                        key={group.id}
-                                        href={route('groups.board', { group: group.id })}
-                                        className="group overflow-hidden rounded-lg bg-white shadow-sm transition hover:shadow-md"
-                                    >
-                                        {group.image_url ? (
-                                            <img
-                                                src={group.image_url}
-                                                alt={`${group.title} look`}
-                                                className="h-48 w-full object-cover"
-                                            />
-                                        ) : (
-                                            <div className="flex h-48 items-center justify-center bg-gradient-to-b from-gray-100 to-gray-200 text-sm text-gray-500">
-                                                {group.look_status === 'failed'
-                                                    ? 'Render failed'
-                                                    : 'Rendering…'}
-                                            </div>
-                                        )}
-
-                                        <div className="p-4">
-                                            <h4 className="text-base font-semibold text-gray-900">
-                                                {group.title}
-                                            </h4>
-                                            <p className="mt-1 text-sm text-gray-500">
-                                                {group.member_count}{' '}
-                                                {group.member_count === 1 ? 'member' : 'members'}
-                                            </p>
-                                        </div>
-                                    </Link>
-                                ))}
-                            </div>
-                        </section>
-                    )}
-                </div>
+                )}
             </div>
         </AuthenticatedLayout>
     );

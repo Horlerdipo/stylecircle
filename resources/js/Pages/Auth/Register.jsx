@@ -25,6 +25,16 @@ export default function Register() {
         <GuestLayout>
             <Head title="Register" />
 
+            <div className="mb-6">
+                <p className="text-xs font-semibold uppercase tracking-[0.2em] text-muted-2">
+                    New here
+                </p>
+                <h1 className="mt-1 font-display text-2xl text-ink">Start your style story</h1>
+                <p className="mt-1 text-sm text-muted">
+                    Create a circle in under a minute.
+                </p>
+            </div>
+
             <form onSubmit={submit}>
                 <div>
                     <InputLabel htmlFor="name" value="Name" />

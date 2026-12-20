@@ -26,6 +26,7 @@ npm install
 docker compose up -d          # app, reverb, horizon, scheduler, postgres, redis
 docker compose exec app php artisan key:generate
 docker compose exec app php artisan migrate --seed
+docker compose exec app php artisan storage:link
 npm run dev                   # Vite on :5173, proxied through the app
 ```
 

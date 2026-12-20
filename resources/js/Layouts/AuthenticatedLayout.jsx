@@ -1,190 +1,150 @@
-import ApplicationLogo from '@/Components/ApplicationLogo';
 import Dropdown from '@/Components/Dropdown';
-import NavLink from '@/Components/NavLink';
-import ResponsiveNavLink from '@/Components/ResponsiveNavLink';
+import Avatar from '@/Components/ui/Avatar';
+import Logo from '@/Components/ui/Logo';
+import { cn } from '@/lib/cn';
 import { Link, usePage } from '@inertiajs/react';
-import { useState } from 'react';
+
+function NavItem({ href, active, children }) {
+    return (
+        <Link
+            href={href}
+            className={cn(
+                'rounded-pill px-3 py-2 text-sm font-medium transition',
+                active ? 'bg-lav-1 text-violet-deep' : 'text-muted hover:text-ink',
+            )}
+        >
+            {children}
+        </Link>
+    );
+}
+
+function TabItem({ href, active, label, icon, accent = false }) {
+    return (
+        <Link
+            href={href}
+            className={cn(
+                'flex flex-col items-center gap-1 py-2 text-[10px] font-semibold uppercase tracking-wide',
+                active ? 'text-violet' : 'text-muted-2',
+            )}
+        >
+            <span
+                className={cn(
+                    'grid h-9 w-9 place-items-center rounded-full',
+                    accent
+                        ? 'bg-violet text-white shadow-float'
+                        : active
+                          ? 'bg-lav-1 text-violet'
+                          : 'bg-transparent',
+                )}
+            >
+                {icon}
+            </span>
+            {label}
+        </Link>
+    );
+}
 
 export default function AuthenticatedLayout({ header, children }) {
     const user = usePage().props.auth.user;
-
-    const [showingNavigationDropdown, setShowingNavigationDropdown] =
-        useState(false);
+    const current = route().current();
 
     return (
-        <div className="min-h-screen bg-gray-100">
-            <nav className="border-b border-gray-100 bg-white">
-                <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-                    <div className="flex h-16 justify-between">
-                        <div className="flex">
-                            <div className="flex shrink-0 items-center">
-                                <Link href="/">
-                                    <ApplicationLogo className="block h-9 w-auto fill-current text-gray-800" />
-                                </Link>
-                            </div>
+        <div className="min-h-screen bg-cream pb-24 sm:pb-0">
+            <header className="sticky top-0 z-30 border-b border-line/70 bg-cream/90 backdrop-blur">
+                <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
+                    <Logo href={route('dashboard')} />
 
-                            <div className="hidden space-x-8 sm:-my-px sm:ms-10 sm:flex">
-                                <NavLink
-                                    href={route('dashboard')}
-                                    active={route().current('dashboard')}
-                                >
-                                    Dashboard
-                                </NavLink>
+                    <nav className="hidden items-center gap-1 sm:flex">
+                        <NavItem href={route('dashboard')} active={current === 'dashboard'}>
+                            Circles
+                        </NavItem>
+                        <NavItem
+                            href={route('groups.create')}
+                            active={current === 'groups.create'}
+                        >
+                            New circle
+                        </NavItem>
+                    </nav>
 
-                                <NavLink
-                                    href={route('groups.create')}
-                                    active={route().current('groups.create')}
-                                >
-                                    New group
-                                </NavLink>
-                            </div>
-                        </div>
-
-                        <div className="hidden sm:ms-6 sm:flex sm:items-center">
-                            <div className="relative ms-3">
-                                <Dropdown>
-                                    <Dropdown.Trigger>
-                                        <span className="inline-flex rounded-md">
-                                            <button
-                                                type="button"
-                                                className="inline-flex items-center rounded-md border border-transparent bg-white px-3 py-2 text-sm font-medium leading-4 text-gray-500 transition duration-150 ease-in-out hover:text-gray-700 focus:outline-none"
-                                            >
-                                                {user.name}
-
-                                                <svg
-                                                    className="-me-0.5 ms-2 h-4 w-4"
-                                                    xmlns="http://www.w3.org/2000/svg"
-                                                    viewBox="0 0 20 20"
-                                                    fill="currentColor"
-                                                >
-                                                    <path
-                                                        fillRule="evenodd"
-                                                        d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z"
-                                                        clipRule="evenodd"
-                                                    />
-                                                </svg>
-                                            </button>
-                                        </span>
-                                    </Dropdown.Trigger>
-
-                                    <Dropdown.Content>
-                                        <Dropdown.Link
-                                            href={route('profile.edit')}
-                                        >
-                                            Profile
-                                        </Dropdown.Link>
-                                        <Dropdown.Link
-                                            href={route('logout')}
-                                            method="post"
-                                            as="button"
-                                        >
-                                            Log Out
-                                        </Dropdown.Link>
-                                    </Dropdown.Content>
-                                </Dropdown>
-                            </div>
-                        </div>
-
-                        <div className="-me-2 flex items-center sm:hidden">
+                    <Dropdown>
+                        <Dropdown.Trigger>
                             <button
-                                onClick={() =>
-                                    setShowingNavigationDropdown(
-                                        (previousState) => !previousState,
-                                    )
-                                }
-                                className="inline-flex items-center justify-center rounded-md p-2 text-gray-400 transition duration-150 ease-in-out hover:bg-gray-100 hover:text-gray-500 focus:bg-gray-100 focus:text-gray-500 focus:outline-none"
+                                type="button"
+                                className="flex items-center gap-2 rounded-pill border border-line bg-paper py-1 pl-1 pr-3 text-sm font-medium text-ink"
                             >
+                                <Avatar name={user.name} size="sm" />
+                                <span className="hidden max-w-[10rem] truncate sm:inline">
+                                    {user.name}
+                                </span>
                                 <svg
-                                    className="h-6 w-6"
-                                    stroke="currentColor"
-                                    fill="none"
-                                    viewBox="0 0 24 24"
+                                    className="h-4 w-4 text-muted"
+                                    viewBox="0 0 20 20"
+                                    fill="currentColor"
+                                    aria-hidden="true"
                                 >
                                     <path
-                                        className={
-                                            !showingNavigationDropdown
-                                                ? 'inline-flex'
-                                                : 'hidden'
-                                        }
-                                        strokeLinecap="round"
-                                        strokeLinejoin="round"
-                                        strokeWidth="2"
-                                        d="M4 6h16M4 12h16M4 18h16"
-                                    />
-                                    <path
-                                        className={
-                                            showingNavigationDropdown
-                                                ? 'inline-flex'
-                                                : 'hidden'
-                                        }
-                                        strokeLinecap="round"
-                                        strokeLinejoin="round"
-                                        strokeWidth="2"
-                                        d="M6 18L18 6M6 6l12 12"
+                                        fillRule="evenodd"
+                                        d="M5.3 7.3a1 1 0 011.4 0L10 10.6l3.3-3.3a1 1 0 011.4 1.4l-4 4a1 1 0 01-1.4 0l-4-4a1 1 0 010-1.4z"
+                                        clipRule="evenodd"
                                     />
                                 </svg>
                             </button>
-                        </div>
-                    </div>
+                        </Dropdown.Trigger>
+
+                        <Dropdown.Content>
+                            <Dropdown.Link href={route('profile.edit')}>Profile</Dropdown.Link>
+                            <Dropdown.Link href={route('logout')} method="post" as="button">
+                                Log out
+                            </Dropdown.Link>
+                        </Dropdown.Content>
+                    </Dropdown>
                 </div>
-
-                <div
-                    className={
-                        (showingNavigationDropdown ? 'block' : 'hidden') +
-                        ' sm:hidden'
-                    }
-                >
-                    <div className="space-y-1 pb-3 pt-2">
-                        <ResponsiveNavLink
-                            href={route('dashboard')}
-                            active={route().current('dashboard')}
-                        >
-                            Dashboard
-                        </ResponsiveNavLink>
-
-                        <ResponsiveNavLink
-                            href={route('groups.create')}
-                            active={route().current('groups.create')}
-                        >
-                            New group
-                        </ResponsiveNavLink>
-                    </div>
-
-                    <div className="border-t border-gray-200 pb-1 pt-4">
-                        <div className="px-4">
-                            <div className="text-base font-medium text-gray-800">
-                                {user.name}
-                            </div>
-                            <div className="text-sm font-medium text-gray-500">
-                                {user.email}
-                            </div>
-                        </div>
-
-                        <div className="mt-3 space-y-1">
-                            <ResponsiveNavLink href={route('profile.edit')}>
-                                Profile
-                            </ResponsiveNavLink>
-                            <ResponsiveNavLink
-                                method="post"
-                                href={route('logout')}
-                                as="button"
-                            >
-                                Log Out
-                            </ResponsiveNavLink>
-                        </div>
-                    </div>
-                </div>
-            </nav>
+            </header>
 
             {header && (
-                <header className="bg-white shadow">
-                    <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
-                        {header}
-                    </div>
-                </header>
+                <div className="mx-auto max-w-6xl px-4 pt-6 sm:px-6">{header}</div>
             )}
 
-            <main>{children}</main>
+            <main className="mx-auto max-w-6xl px-4 py-6 sm:px-6">{children}</main>
+
+            <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-paper/95 pb-[env(safe-area-inset-bottom)] backdrop-blur sm:hidden">
+                <div className="mx-auto grid max-w-md grid-cols-3">
+                    <TabItem
+                        href={route('dashboard')}
+                        active={current === 'dashboard'}
+                        label="Circles"
+                        icon={
+                            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+                                <circle cx="8" cy="9" r="3" />
+                                <circle cx="16" cy="9" r="3" />
+                                <path d="M3 19c.7-3 2.4-4.5 5-4.5S12.3 16 13 19M11 19c.7-3 2.4-4.5 5-4.5s4.3 1.5 5 4.5" />
+                            </svg>
+                        }
+                    />
+                    <TabItem
+                        href={route('groups.create')}
+                        active={current === 'groups.create'}
+                        label="New"
+                        accent
+                        icon={
+                            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                                <path d="M12 5v14M5 12h14" />
+                            </svg>
+                        }
+                    />
+                    <TabItem
+                        href={route('profile.edit')}
+                        active={current === 'profile.edit'}
+                        label="You"
+                        icon={
+                            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+                                <circle cx="12" cy="8" r="3.2" />
+                                <path d="M5 20c.8-3.6 3.2-5.4 7-5.4s6.2 1.8 7 5.4" />
+                            </svg>
+                        }
+                    />
+                </div>
+            </nav>
         </div>
     );
 }
